@@ -1,4 +1,4 @@
-import {ProcessHistory} from "./operator.ts"
+import { ProcessHistory } from "./operator.ts";
 import { machine, type Layout } from "../config.ts";
 import {
   localController,
@@ -73,10 +73,10 @@ function initial(
 
 export class Simulation {
   readonly config: Layout;
-  history:ProcessHistory
-  acceptedHz:number
-  private clearProduction=false
-  private ack:number|null=null
+  history: ProcessHistory;
+  acceptedHz: number;
+  private clearProduction = false;
+  private ack: number | null = null;
   private controller: Controller;
   private feeder: Feeder;
   private tick = 0;
@@ -103,9 +103,9 @@ export class Simulation {
     this.requests = { command: null, speed: d.speed };
     this.feeder = new Feeder(d);
     this.state = initial(d, this.feeder, controller);
-    this.history=new ProcessHistory(this.state.inputs)
-    this.history.scan(this.state.inputs,this.state.mechanical,0,0)
-    this.acceptedHz=d.defaultHz
+    this.history = new ProcessHistory(this.state.inputs);
+    this.history.scan(this.state.inputs, this.state.mechanical, 0, 0);
+    this.acceptedHz = d.defaultHz;
   }
   get automatic() {
     return this.feeder.automatic;
@@ -135,17 +135,30 @@ export class Simulation {
     this.multiplier = value;
   }
   command(command: NonNullable<OperatorRequests["command"]>) {
-    if(command==="start" && (this.requests.command==="stop"||this.requests.command==="reset"))return
+    if (
+      command === "start" &&
+      (this.requests.command === "stop" || this.requests.command === "reset")
+    )
+      return;
     this.requests.command = command;
     if (command === "reset") this.requests.speed = this.config.speed;
   }
-  requestFrequency(hz:number){
-    if(!Number.isFinite(hz)||hz<this.config.minHz||hz>this.config.limitHz)return false
-    this.requests.speed=hz*this.config.metresPerHz
-    return true
+  requestFrequency(hz: number) {
+    if (
+      !Number.isFinite(hz) ||
+      hz < this.config.minHz ||
+      hz > this.config.limitHz
+    )
+      return false;
+    this.requests.speed = hz * this.config.metresPerHz;
+    return true;
   }
-  resetProduction(){this.clearProduction=true}
-  acknowledge(id:number){this.ack=id}
+  resetProduction() {
+    this.clearProduction = true;
+  }
+  acknowledge(id: number) {
+    this.ack = id;
+  }
   setSpeed(speed: number) {
     if (!Number.isFinite(speed)) throw Error("Invalid speed");
     this.requests.speed = Math.max(0, Math.min(this.config.maxSpeed, speed));
@@ -157,11 +170,11 @@ export class Simulation {
     this.requests = { command: null, speed: this.config.speed };
     this.feeder = new Feeder(this.config);
     this.state = initial(this.config, this.feeder, this.controller);
-    this.history=new ProcessHistory(this.state.inputs)
-    this.history.scan(this.state.inputs,this.state.mechanical,0,0)
-    this.acceptedHz=this.config.defaultHz
-    this.clearProduction=false
-    this.ack=null
+    this.history = new ProcessHistory(this.state.inputs);
+    this.history.scan(this.state.inputs, this.state.mechanical, 0, 0);
+    this.acceptedHz = this.config.defaultHz;
+    this.clearProduction = false;
+    this.ack = null;
   }
   resetCounts() {
     this.feeder.resetCounts();
@@ -187,10 +200,19 @@ export class Simulation {
     const d = this.config,
       s = this.state,
       m = s.mechanical;
-    if(this.clearProduction){this.history.resetCounts(s.time);this.clearProduction=false}
-    if(this.ack!==null){this.history.alarms.acknowledge(this.ack,s.time);this.ack=null}
-    this.acceptedHz=this.requests.speed/d.metresPerHz
+    if (this.clearProduction) {
+      this.history.resetCounts(s.time);
+      this.clearProduction = false;
+    }
+    if (this.ack !== null) {
+      this.history.alarms.acknowledge(this.ack, s.time);
+      this.ack = null;
+    }
+    this.acceptedHz = this.requests.speed / d.metresPerHz;
+    const prior = s.mode;
     s.mode = this.controller.scan(s.inputs, this.requests, s.outputs);
+    if (prior === "Starting" && s.mode === "Changing speed")
+      s.mode = "Starting";
     this.requests.command = null;
     advanceDrive(d, m, s.outputs);
     s.time = ++this.tick * d.stepSeconds;
@@ -214,8 +236,8 @@ export class Simulation {
     s.inputs.PE02_Detected = b.detected || b.rising;
     s.inputs.Drive_ActualSpeed = m.speed;
     s.inputs.Drive_Running = m.running;
-    s.inputs.Drive_Ready=m.ready&&!m.fault
-    this.history.scan(s.inputs,m,s.time,d.stepSeconds)
+    s.inputs.Drive_Ready = m.ready && !m.fault;
+    this.history.scan(s.inputs, m, s.time, d.stepSeconds);
   }
   step() {
     if (this.hidden) return;

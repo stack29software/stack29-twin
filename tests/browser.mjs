@@ -35,5 +35,5 @@ export async function drag(page, x, y, button = "left") {
 }
 export async function shot(page, name, scale = "css") {
   await page.waitForTimeout(210);
-  await page.screenshot({ path: "review/phase-1b/" + name + ".png", scale });
+  await page.screenshot({ path: "review/phase-1c/" + name + ".png", scale });
 }

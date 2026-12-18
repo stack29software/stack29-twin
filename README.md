@@ -1,6 +1,6 @@
-# Stack29 digital twin · Phase 1B
+# Stack29 digital twin · Phase 1C
 
-CV-01 runs locally in WebGL 2 with three cartons already in motion. PE-01 begins occupied. The first new PE-02 detection is about 0.29 s into the run. The panel on the cabinet remains a static faceplate. The controller is a TypeScript simulation. No external PLC, network or safety functions are involved.
+CV-01 runs locally in WebGL 2 with three cartons already in motion. PE-01 begins occupied. The first new PE-02 detection is about 0.29 s into the run. The live cabinet display opens a five-screen operator panel. The controller is a TypeScript simulation. No external PLC, network or safety functions are involved.
 
 ## Run locally
 
@@ -17,7 +17,16 @@ Drag to orbit. Right-drag or drag with two fingers to pan. Pinch, scroll or use 
 
 Append `?stats=1` to enable the developer readout. It samples frame intervals, calls, triangles, geometries, textures, buffer size and effective DPR while moving. It reads **Idle** after rendering stops.
 
-## Simulation controls
+## Operator HMI
+
+Select the physical CP-01 display or the **HMI** button. The camera frames the screen and a keyboard-accessible dialog opens. **Return to 3D** or Escape returns to the previous camera pose without resetting the machine. On phones the panel fills the screen. Scroll the content area for additional readings.
+
+- **Overview** shows the two photoeyes and drive feedback. Start and Stop remain available across screens. These are ordinary simulation commands.
+- **Drive** accepts 0–50 Hz. Use +, − or a typed value. Apply submits the edit. Cancel discards it. The drive trend shows the reference and actual frequency over 30 simulated seconds. At zero Hz an enabled drive resumes on a positive edit. Stop removes enable. Editing after Stop does not start the conveyor.
+- **Production** counts PE-02 rising edges and supports a confirmed counter reset. **I/O** presents read-only signals. **Alarms** shows active and historical conditions.
+- To restore the demonstration, leave the HMI and choose **View controls (?) → Reset demonstration**. This is separate from Reset view and operator Stop.
+
+## Development controls
 
 - Open `?debug=1` for the collapsible, scrollable development panel. It includes the renderer readout. Use `?stats=1` alone for just rendering metrics.
 - Start and Stop command the local drive. The speed slider requests m/s. Reset controller stops the drive and restores the nominal request. Stop lets the system clock, drive ramp and sensor timers continue.
@@ -34,13 +43,17 @@ pnpm build
 pnpm preview --host 127.0.0.1 --port 4173 --strictPort
 ```
 
-Open [the production preview](http://127.0.0.1:4173/). With the preview running, run `pnpm review` and then `pnpm baseline` in another shell. These use local Chrome via Playwright Core. Set `BROWSER_CHANNEL=msedge` to use installed Edge or `TWIN_URL` to specify another local preview URL ending in a slash. The review command writes five PNGs in [review/phase-1b](review/phase-1b/). The baseline measures four 10-second scenarios. Run `node tests/record.mjs` for a short WebM if Playwright’s FFmpeg helper is installed.
+Open [the production preview](http://127.0.0.1:4173/). With the preview running, run `pnpm review`, `pnpm hmi` and `pnpm baseline` in another shell. These use local Chrome via Playwright Core. Set `BROWSER_CHANNEL=msedge` to use installed Edge or `TWIN_URL` to specify another local preview URL ending in a slash. The review and HMI tests write representative PNGs in [review/phase-1c](review/phase-1c/). The baseline measures four 10-second scenarios. Run `node tests/record.mjs` for a short WebM if Playwright’s FFmpeg helper is installed.
 
 ## Optional independent endurance check
 
 With the local preview running, execute `pnpm endurance` in a separate terminal. It runs for ten minutes without Codex, sampling frame rate, inventory, sensor counts, timing drift and post-GC heap once per minute. Stop with Ctrl+C. The faster `pnpm test` needs neither Chrome nor a server and includes a 5,000-carton accelerated run.
 
-## Review files
+## Phase 1C captures
+
+[Installation](review/phase-1c/desktop.png) · [Overview](review/phase-1c/overview.png) · [VFD trend](review/phase-1c/drive.png) · [Mobile](review/phase-1c/mobile-drive.png)
+
+## Phase 1B references and project guides
 
 - [Desktop](review/phase-1b/desktop.png) · [Portrait](review/phase-1b/portrait.png) · [Landscape](review/phase-1b/landscape.png) · [Motor and sensor](review/phase-1b/drive-and-sensor.png)
 - [Recording](review/phase-1b/operation.webm) · [Diagnostics](review/phase-1b/diagnostics.png) · [Virtual I/O](IO.md)

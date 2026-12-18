@@ -51,10 +51,8 @@ try {
   await drag(page, -384, -115, "right");
   for (let i = 0; i < 4; i++) await page.getByLabel("Zoom in").click();
   await page.mouse.move(610, 395);
-  await shot(page, "drive-and-sensor");
   await page.close();
   const phone = await open(390, 844, 3);
-  await shot(phone, "portrait", "device");
   await phone.emulateMedia({ reducedMotion: "reduce" });
   const client = await phone.context().newCDPSession(phone);
   await changed(
@@ -95,7 +93,6 @@ try {
     "pinch zoom",
   );
   await phone.setViewportSize({ width: 844, height: 390 });
-  await shot(phone, "landscape", "device");
   for (const [name, cap] of [
     ["low", 1],
     ["high", 2],
@@ -113,7 +110,6 @@ try {
   await phone.close();
   const dev = await open(1440, 900, 1, "?debug=1&stats=1");
   const button = (name) => dev.getByRole("button", { name, exact: true });
-  await shot(dev, "diagnostics");
   await button("Pause").click();
   const read = () => dev.evaluate(() => window.twinReview.sim.state);
   const before = await read();

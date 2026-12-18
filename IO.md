@@ -1,0 +1,33 @@
+# Logical I/O and operator contract
+
+Directions in `src/sim/io.ts` use controller perspective. The controller samples inputs and requests each 10 ms scan, writes outputs and then receives the next input image after mechanics and sensing. There are no addresses, external connections or safety functions.
+
+| Direction | Equipment | Signal | Type and units | Meaning |
+| --- | --- | --- | --- | --- |
+| In | PE-01 | PE01_Detected | Boolean | Infeed beam occupied, with a one-scan latch for a complete swept crossing |
+| In | PE-02 | PE02_Detected | Boolean | Outfeed beam occupied, same latch |
+| In | VFD-01 | Drive_Ready | Boolean | Drive available |
+| In | VFD-01 | Drive_Running | Boolean | Output above zero including the stop ramp |
+| In | VFD-01 | Drive_ActualSpeed | Number, 0–0.539045 m/s | Simulated belt velocity |
+| Out | VFD-01 | Drive_Enable | Boolean | Enable latch |
+| Out | VFD-01 | Drive_SpeedReference | Number, 0–0.539045 m/s | Belt command, zero when disabled |
+| Out | CP-01 | StackLight_Green | Boolean | Running at target |
+| Out | CP-01 | StackLight_Amber | Boolean | Starting, changing speed or stopping |
+| Out | CP-01 | StackLight_Red | Boolean | Reserved, currently off |
+
+## Operator channel
+
+`OperatorPort.send` submits start, stop, setFrequency, resetProduction or acknowledge by event ID. Stop wins conflicting start requests in one scan. Setpoints must be finite and in range. Acceptance happens on the next scan. A stopped drive retains the accepted setpoint while receiving zero command. An enabled drive at zero Hz ramps to rest and resumes on a positive setpoint. Stop removes enable to prevent that restart.
+
+`OperatorPort.read` returns copies of the process image, status, production, history and drive fields. No carton coordinates or simulation inventory cross this boundary.
+
+| Equipment | Field | Type and range | Source |
+| --- | --- | --- | --- |
+| VFD-01 | requestedHz / acceptedHz | Number, 0–50 Hz | Operator request and controller acceptance |
+| VFD-01 | referenceHz / actualHz | Number, 0–50 Hz | Enabled command and ramped frequency |
+| M-01 | motorRPM | Number, 0–1450 rpm | Frequency-proportional motor speed |
+| VFD-01 | enabled, ready, running, fault | Boolean | Drive feedback. No fault generator is installed |
+
+Production counts PE-01 and PE-02 rising edges. PE-02 detects cartons before physical discharge. Occupancy at initialisation or reset generates no edge. Throughput uses PE-02 rises over the last 60 simulated seconds, scaled to cartons/min using elapsed time when shorter. The first five seconds display a dash. At rest the rate displays zero and the window ages. Run timers accumulate on running feedback, including deceleration. A confirmed production reset clears counts and rate only. The last PE-02 time, run timers and sensor states persist. Debug inventory counters are independent.
+
+The alarm history holds up to 32 VFD fault events with simulation timestamps for onset, acknowledgement and return to normal. Acknowledgement never clears the underlying condition or requests a restart. The normal demo creates no alarm events.

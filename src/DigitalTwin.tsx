@@ -1,4 +1,4 @@
-import {OperatorPanel} from './OperatorPanel'
+import { OperatorPanel } from "./OperatorPanel";
 import { Diagnostics } from "./Diagnostics";
 import { Runtime } from "./runtime";
 import { Component, useEffect, useRef, useState, type ReactNode } from "react";
@@ -10,7 +10,7 @@ import "@fontsource-variable/inter/index.css";
 import "./style.css";
 
 const paths = {
-  screen:'M3 4h18v13H3zM8 21h8M12 17v4M7 13V9m4 4v-3m4 3V7',
+  screen: "M3 4h18v13H3zM8 21h8M12 17v4M7 13V9m4 4v-3m4 3V7",
   settings:
     "M3 7h4m4 0h10M3 17h10m4 0h4 M11 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0 M17 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0",
   down: "m6 9 6 6 6-6",
@@ -98,22 +98,27 @@ export function DigitalTwin() {
   const [exploring, setExploring] = useState(false);
   const [full, setFull] = useState(false);
   const [lost, setLost] = useState(false);
-  const [hmi,setHmi]=useState<'closed'|'travel'|'open'>('closed')
-  function open(){
-    if(hmi!=='closed'||!nav.current)return
-    setPanel(null)
-    setHmi('travel')
-    nav.current.inspect(()=>setHmi('open'))
+  const [hmi, setHmi] = useState<"closed" | "travel" | "open">("closed");
+  const wasExploring = useRef(false);
+  function open() {
+    if (hmi !== "closed" || !nav.current) return;
+    wasExploring.current = exploring;
+    setPanel(null);
+    setHmi("travel");
+    nav.current.inspect(() => setHmi("open"));
   }
-  function exit(){
-    setHmi('travel')
-    nav.current?.exit(()=>setHmi('closed'))
+  function exit() {
+    setHmi("travel");
+    nav.current?.exit(() => {
+      setExploring(wasExploring.current);
+      setHmi("closed");
+    });
   }
-  function resetDemo(){
-    runtime.reset()
-    setReduced(window.matchMedia('(prefers-reduced-motion: reduce)').matches)
-    setPanel(null)
-    nav.current?.reset()
+  function resetDemo() {
+    runtime.reset();
+    setReduced(window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    setPanel(null);
+    nav.current?.reset();
   }
   const nav = useRef<Navigation>(null);
   const container = useRef<HTMLElement>(null);
@@ -139,7 +144,7 @@ export function DigitalTwin() {
   }, []);
   return (
     <main className={expanded ? "twin inspecting" : "twin"} ref={container}>
-      <div className="viewport" inert={hmi!=="closed"}>
+      <div className="viewport" inert={hmi !== "closed"}>
         <WebGLBoundary>
           <Canvas
             flat
@@ -155,7 +160,8 @@ export function DigitalTwin() {
             }
             aria-label="Simulated 3D conveyor installation. Drag to orbit, pinch or scroll to zoom."
           >
-            <Scene open={open}
+            <Scene
+              open={open}
               runtime={runtime}
               exploring={setExploring}
               quality={quality}
@@ -182,7 +188,14 @@ export function DigitalTwin() {
             Stack29<span>Digital twin</span>
           </div>
           <div className="menus" ref={menus}>
-            <button className="surface openHmi" aria-label="Open HMI" onClick={open}><Icon name="screen"/>HMI</button>
+            <button
+              className="surface openHmi"
+              aria-label="Open HMI"
+              onClick={open}
+            >
+              <Icon name="screen" />
+              HMI
+            </button>
             <button
               className="surface quality"
               aria-expanded={panel === "quality"}
@@ -230,7 +243,8 @@ export function DigitalTwin() {
                   <dd>Right-drag or use two fingers</dd>
                   <dt>Zoom</dt>
                   <dd>Scroll or pinch</dd>
-                </dl><button onClick={resetDemo}>Reset demonstration</button>
+                </dl>
+                <button onClick={resetDemo}>Reset demonstration</button>
               </div>
             )}
           </div>
@@ -311,7 +325,16 @@ export function DigitalTwin() {
           </div>
         </footer>
       </div>
-      {hmi==='open'&&<OperatorPanel port={runtime.operator} exit={exit} resume={()=>{runtime.sim.resume();setReduced(false)}}/>}
+      {hmi === "open" && (
+        <OperatorPanel
+          port={runtime.operator}
+          exit={exit}
+          resume={() => {
+            runtime.sim.resume();
+            setReduced(false);
+          }}
+        />
+      )}
       {expanded && <Diagnostics runtime={runtime} stats={setStats} />}
     </main>
   );

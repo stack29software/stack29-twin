@@ -7,9 +7,9 @@ export interface Dimensions {
   returnDiameter: number;
   idlerDiameter: number;
   ratedRPM: number;
-  ratedHz:number;
-  minHz:number;
-  maxHz:number;
+  ratedHz: number;
+  minHz: number;
+  maxHz: number;
   ratio: number;
   accelerationSeconds: number;
   decelerationSeconds: number;
@@ -36,7 +36,9 @@ export const dimensions: Dimensions = {
   returnDiameter: 0.142,
   idlerDiameter: 0.044,
   ratedRPM: 1450,
-  ratedHz:50,minHz:0,maxHz:50,
+  ratedHz: 50,
+  minHz: 0,
+  maxHz: 50,
   ratio: 20,
   accelerationSeconds: 2,
   decelerationSeconds: 1.5,
@@ -65,11 +67,18 @@ export function layout(d: Dimensions) {
     radius = drumRadius + beltThickness;
   const tailRadius = d.returnDiameter / 2 + beltThickness;
   const tailX = -length / 2 + tailRadius;
-  const metresPerHz=d.ratedRPM*Math.PI*d.driveDiameter/(60*d.ratio*d.ratedHz)
-  const limitHz=Math.min(d.maxHz,d.ratedHz,d.speedLimit/metresPerHz)
-  const maxSpeed=limitHz*metresPerHz
-  const defaultHz=d.speed/metresPerHz
-  if(!(d.minHz>=0 && d.minHz<limitHz && d.ratedHz>0 && (defaultHz===0 || defaultHz>=d.minHz)))throw Error('Invalid VFD frequency range')
+  const metresPerHz =
+    (d.ratedRPM * Math.PI * d.driveDiameter) / (60 * d.ratio * d.ratedHz);
+  const limitHz = Math.min(d.maxHz, d.ratedHz, d.speedLimit / metresPerHz);
+  const maxSpeed = limitHz * metresPerHz;
+  const defaultHz = d.speed / metresPerHz;
+  if (!(
+    d.minHz >= 0 &&
+    d.minHz < limitHz &&
+    d.ratedHz > 0 &&
+    (defaultHz === 0 || defaultHz >= d.minHz)
+  ))
+    throw Error("Invalid VFD frequency range");
   const end = length / 2 - radius,
     axis = surface - radius,
     side = beltWidth / 2 + 0.038;
@@ -108,7 +117,10 @@ export function layout(d: Dimensions) {
     tailRadius,
     tailX,
     beams,
-    maxSpeed,limitHz,metresPerHz,defaultHz,
+    maxSpeed,
+    limitHz,
+    metresPerHz,
+    defaultHz,
     end,
     axis,
     side,

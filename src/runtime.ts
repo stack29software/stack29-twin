@@ -1,11 +1,11 @@
-import {localOperator,type OperatorPort} from './sim/operator'
+import { localOperator, type OperatorPort } from "./sim/operator";
 import { Simulation } from "./sim/engine";
 import { dimensions, layout, machine } from "./config";
 
 // Browser adapter only. The standalone engine never reads a wall clock.
 export class Runtime {
   readonly sim: Simulation;
-  readonly operator:OperatorPort
+  readonly operator: OperatorPort;
   beams = false;
   private paint?: () => void;
   private last = 0;
@@ -17,7 +17,7 @@ export class Runtime {
     this.sim = new Simulation(
       stress ? layout({ ...dimensions, feedSeconds: 0.1 }) : machine,
     );
-    this.operator=localOperator(this.sim)
+    this.operator = localOperator(this.sim);
     if (this.reduce.matches) this.sim.pause();
   }
   get microseconds() {

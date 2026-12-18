@@ -1,5 +1,5 @@
-import {PanelFace,panelCenter,outward} from './PanelFace'
-import {Vector3,Quaternion} from 'three'
+import { PanelFace, panelCenter, outward } from "./PanelFace";
+import { Vector3, Quaternion } from "three";
 import type { Runtime } from "./runtime";
 import {
   useEffect,
@@ -23,8 +23,8 @@ import {
 import { presets, type Quality } from "./config";
 
 export interface Navigation {
-  inspect:(show:()=>void)=>void
-  exit:(done:()=>void)=>void
+  inspect: (show: () => void) => void;
+  exit: (done: () => void) => void;
   reset: () => void;
   zoom: (scale: number) => void;
 }
@@ -60,14 +60,16 @@ function Telemetry({ output }: { output: HTMLElement }) {
   return null;
 }
 
-export function Scene({open,
+export function Scene({
+  open,
   runtime,
   quality,
   nav,
   stats,
   exploring,
 }: {
-  open:()=>void;runtime: Runtime;
+  open: () => void;
+  runtime: Runtime;
   exploring: (moved: boolean) => void;
   quality: Quality;
   nav: Ref<Navigation>;
@@ -107,26 +109,35 @@ export function Scene({open,
       }),
     [runtime, model, invalidate],
   );
-  const saved=useRef<{position:Vector3,target:Vector3,rotation:Quaternion}|null>(null)
-  const frame=useRef(0)
-  useEffect(()=>()=>cancelAnimationFrame(frame.current),[])
-  function fly(position:Vector3,rotation:Quaternion,done:()=>void){
-    const from=camera.position.clone(),startRotation=camera.quaternion.clone()
-    const start=performance.now()
-    const duration=matchMedia('(prefers-reduced-motion: reduce)').matches?0:520
-    function animate(now:number){
-      const t=duration?Math.min(1,Math.max(0,(now-start)/duration)):1
-      const u=t*t*(3-2*t)
-      camera.position.lerpVectors(from,position,u)
-      camera.quaternion.slerpQuaternions(startRotation,rotation,u)
-      invalidate()
-      if(t===1)done()
-      else frame.current=requestAnimationFrame(animate)
+  const saved = useRef<{
+    position: Vector3;
+    target: Vector3;
+    rotation: Quaternion;
+  } | null>(null);
+  const frame = useRef(0);
+  useEffect(() => () => cancelAnimationFrame(frame.current), []);
+  function fly(position: Vector3, rotation: Quaternion, done: () => void) {
+    const from = camera.position.clone(),
+      startRotation = camera.quaternion.clone();
+    const start = performance.now();
+    const duration = matchMedia("(prefers-reduced-motion: reduce)").matches
+      ? 0
+      : 520;
+    function animate(now: number) {
+      const t = duration
+        ? Math.min(1, Math.max(0, (now - start) / duration))
+        : 1;
+      const u = t * t * (3 - 2 * t);
+      camera.position.lerpVectors(from, position, u);
+      camera.quaternion.slerpQuaternions(startRotation, rotation, u);
+      invalidate();
+      if (t === 1) done();
+      else frame.current = requestAnimationFrame(animate);
     }
-    animate(start)
+    animate(start);
   }
   function reset() {
-    if(saved.current)return
+    if (saved.current) return;
     exploring(false);
     const c = controls.current;
     const fit = home(camera, boxes, width, height);
@@ -138,25 +149,36 @@ export function Scene({open,
   }
   useLayoutEffect(reset, [width, height, boxes, camera]);
   useImperativeHandle(nav, () => ({
-    inspect(show){
-      const c=controls.current
-      if(saved.current)return
-      saved.current={position:camera.position.clone(),target:c.target.clone(),rotation:camera.quaternion.clone()}
-      c.enabled=false
-      const dist=Math.max(.55,.8/camera.aspect)
-      fly(panelCenter.clone().addScaledVector(outward,dist),new Quaternion().setFromAxisAngle(new Vector3(0,1,0),Math.atan2(outward.x,outward.z)),show)
+    inspect(show) {
+      const c = controls.current;
+      if (saved.current) return;
+      saved.current = {
+        position: camera.position.clone(),
+        target: c.target.clone(),
+        rotation: camera.quaternion.clone(),
+      };
+      c.enabled = false;
+      const dist = Math.max(0.55, 0.8 / camera.aspect);
+      fly(
+        panelCenter.clone().addScaledVector(outward, dist),
+        new Quaternion().setFromAxisAngle(
+          new Vector3(0, 1, 0),
+          Math.atan2(outward.x, outward.z),
+        ),
+        show,
+      );
     },
-    exit(done){
-      const original=saved.current
-      if(!original)return
-      fly(original.position,original.rotation,()=>{
-        const c=controls.current
-        c.target.copy(original.target)
-        saved.current=null
-        c.enabled=true
-        c.update()
-        done()
-      })
+    exit(done) {
+      const original = saved.current;
+      if (!original) return;
+      fly(original.position, original.rotation, () => {
+        const c = controls.current;
+        c.target.copy(original.target);
+        saved.current = null;
+        c.enabled = true;
+        c.update();
+        done();
+      });
     },
     reset,
     zoom(factor) {
@@ -214,7 +236,7 @@ export function Scene({open,
         <shadowMaterial opacity={0.052} color="#142231" depthWrite={false} />
       </mesh>
       <primitive object={model.root} />
-      <PanelFace runtime={runtime} open={open}/>
+      <PanelFace runtime={runtime} open={open} />
       <OrbitControls
         ref={controls}
         onStart={() => exploring(true)}
