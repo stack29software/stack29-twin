@@ -147,20 +147,6 @@ export function motor(d: Layout, m: Palette) {
   return p.finish();
 }
 
-function screen() {
-  return texture(640, 360, (c) => {
-    const g = c.createLinearGradient(0, 0, 240, 360);
-    g.addColorStop(0, "#253646");
-    g.addColorStop(1, "#101820");
-    c.fillStyle = g;
-    c.fillRect(0, 0, 640, 360);
-    c.fillStyle = "#b7c4ce";
-    c.font = "500 43px Arial";
-    c.textAlign = "center";
-    c.fillText("Design preview", 320, 192);
-  });
-}
-
 export function cabinet(d: Layout, m: Palette) {
   const [w, h, b] = d.cabinet,
     z = b / 2,
@@ -218,7 +204,7 @@ export function cabinet(d: Layout, m: Palette) {
   const cy = h - 0.329;
   p.box([0, cy, face + 0.007], [0.407, 0.271, 0.016], 0x1a2025, "paint", 0.009);
   p.box([0, cy, face + 0.016], [0.384, 0.247, 0.004], slot, "glass", 0.002);
-  p.decal([0, cy, face + 0.0184], 0.339, 0.191, screen());
+
   p.decal([0, 0.598, face + 0.001], 0.105, 0.095, hazard());
   const plate = texture(512, 144, (c) => {
     c.fillStyle = "#222931";

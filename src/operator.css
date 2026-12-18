@@ -1,0 +1,150 @@
+.twin .openHmi{padding:0 14px;font-weight:630}
+.twin .viewport[inert] :is(header,footer,.debugToggle){visibility:hidden}
+.twin .operator{
+  --ink:#14293b;--rule:#cbd6dd;--blue:#145d8a;--pad:clamp(16px,3vw,36px);
+  width:min(1070px,94vw);height:min(740px,93dvh);max-height:none;max-width:none;
+  padding:0;border:0;border-radius:9px;overflow:hidden;color:var(--ink);
+  font:500 15px/1.4 "Inter Variable",Arial,sans-serif;font-variant-numeric:tabular-nums;
+  box-shadow:0 16px 70px #0c171f55;letter-spacing:-.01em
+}
+.twin .operator[open]{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto}
+.twin .operator::backdrop{background:#101c29aa}
+.operator *{box-sizing:border-box}
+.twin .operator button{font-weight:630;min-height:44px;height:auto;border:1px solid #a6b7c4;border-radius:5px;padding:0 15px;background:white;touch-action:manipulation}
+.twin .operator button:hover:not(:disabled){filter:brightness(.94)}
+.twin .operator button:disabled{opacity:.5;cursor:default}
+.operator .panelTop,.operator nav,.operator .panelFoot,.operator .sectionTitle,.operator .signals,.operator .signal,.operator .setpoint,.operator .apply,.operator .resetCounts,.operator .normal,.operator .alarmEvent{display:flex;align-items:center;gap:12px}
+.operator .panelTop{background:#152a3c;color:white;padding:12px var(--pad);gap:22px}
+.operator .panelTop strong{font-size:21px;letter-spacing:-.05em;display:flex;align-items:center;gap:10px}
+.operator .panelTop em{width:7px;height:22px;background:#ff6529;transform:skew(-14deg)}
+.operator .panelTop span{border-left:1px solid #567183;padding-left:22px;font-size:17px}
+.operator .panelTop small{margin-left:auto;font-size:13px;color:#d7e4ec}
+.twin .operator .panelTop button{background:#273f52;color:white;border-color:#536a7c;font-size:14px}
+.operator nav{background:#e7edf1;gap:0;border-bottom:1px solid var(--rule)}
+.twin .operator nav button{border:none;border-radius:0;background:none;flex:1;min-height:58px;box-shadow:inset -1px 0 var(--rule);color:#465b69}
+.twin .operator nav [aria-current]{background:white;box-shadow:inset 0 -4px var(--blue);color:var(--blue)}
+.operator .panelBody{overflow:auto;overscroll-behavior:contain;padding:22px var(--pad);scrollbar-width:thin}
+.operator .sectionTitle{justify-content:space-between;margin-bottom:18px;min-height:42px}
+.operator h2,.operator h3{margin:0;letter-spacing:-.035em;font-size:24px;font-weight:670}
+.operator h3{font-size:16px;letter-spacing:0;margin:16px 0 8px}
+.operator .sectionTitle strong,.operator .signal{font-size:14px}
+.twin .operator .alarmLink{border:0;color:#116447;padding:0;font-size:14px}
+.operator .values{display:grid;grid-template-columns:repeat(4,1fr);background:#f2f6f8;border-block:1px solid var(--rule);padding:16px 0}
+.operator .value{padding:0 20px;display:grid;gap:4px;border-left:1px solid var(--rule)}
+.operator .value:first-child{border:none}
+.operator .value span,.operator .limits{color:#495f6e;font-size:14px}
+.operator .value strong{font-size:clamp(23px,2.6vw,35px);letter-spacing:-.04em;white-space:nowrap;font-weight:650}
+.operator .value small{font-size:15px;font-weight:550;letter-spacing:0}
+.operator .schematic{margin:12px auto;max-width:890px}
+.operator .schematic svg{display:block;width:100%;max-height:240px}
+.operator .schematic text{font:600 17px 'Inter Variable',sans-serif;fill:#203746}
+.operator .signals{gap:24px;flex-wrap:wrap}
+.operator .signal{gap:7px;color:#334857;font-weight:580}
+.operator .signal i{border:2px solid #607687;display:block;width:11px;height:11px;border-radius:50%}
+.operator .signal.on i{border-color:#17745a;background:#17745a}
+.operator .panelFoot{padding:14px var(--pad);border-top:1px solid #b7c7d1;background:#edf2f5}
+.operator .mode{margin-right:auto;border-left:5px solid #647a88;padding-left:12px;line-height:1.3}
+.operator .mode[data-mode=Running]{border-color:#078656}
+.operator .mode:is([data-mode=Starting],[data-mode=Stopping],[data-mode="Changing speed"]){border-color:#eaa226}
+.operator .mode[data-mode=Faulted]{border-color:#bf292b}
+.operator .mode small{font-weight:550;color:#536570}
+.operator .mode strong{display:block;font-size:20px}
+.twin .operator .panelFoot button{height:54px;width:17%;font-size:17px}
+.twin .operator .start{background:#10694d;color:#fff;border-color:#10694d}
+.twin .operator .stop{background:#af302e;color:#fff;border-color:#af302e}
+.twin .operator :is(.start,.stop):disabled{color:#435869;background:#dce5ea;border-color:#afbfc9;opacity:1}
+.operator .stop i{background:currentColor;width:13px;height:13px}
+.operator .start i{width:0;height:0;border:8px solid transparent;border-left:13px solid currentColor;border-right:0}
+.operator .driveLayout{display:grid;grid-template-columns:minmax(290px,.86fr) minmax(0,1.42fr);gap:30px}
+.operator form{padding-right:28px;border-right:1px solid var(--rule)}
+.operator form label{font-size:17px;font-weight:650}
+.operator .setpoint{margin:14px 0 8px;gap:8px}
+.operator input{min-width:0;width:100%;font:600 27px 'Inter Variable';height:54px;text-align:center;border:2px solid var(--blue);color:var(--ink);border-radius:4px}
+.operator input[aria-invalid=true]{border-color:#aa2424}
+.operator [role=alert]{color:#a22424;font-size:14px}
+.twin .operator .setpoint button{height:54px;font-size:24px;width:56px}
+.operator .apply{margin:16px 0 22px}
+.operator .apply button{flex:1}
+.twin .operator button.primary{background:var(--blue);color:#fff;border-color:var(--blue)}
+.twin .operator .panelFoot .primary{width:auto}
+.operator form .signals{gap:12px}
+.operator .limits,.operator form p,.operator .times p,.operator .legend{display:flex;align-items:center;justify-content:space-between;gap:5px}
+.operator .driveLayout .values{grid-template-columns:1fr 1fr;row-gap:14px}
+.operator .driveLayout .value:nth-child(3){border:none}
+.operator .driveLayout .value strong{font-size:24px}
+.operator .trend{margin-top:20px;font-size:13px}
+.operator .trend svg{width:100%;height:clamp(120px,20vh,194px);margin-top:10px;display:block}
+.operator .trend text{fill:#4c6173;font-size:12px}
+.operator .legend span:before{content:"";display:inline-block;width:20px;border-top:3px solid #156695;vertical-align:middle;margin-right:7px}
+.operator .legend span:first-of-type:before{border-top:3px dashed #c86016}
+.operator .thirds{grid-template-columns:repeat(3,1fr)}
+.operator .times{margin:26px 0}
+.operator .times p{padding:13px 0;border-bottom:1px solid var(--rule);margin:0}
+.operator .resetCounts,.operator .alarmEvent{flex-wrap:wrap}
+.operator .ioGroup h3{background:#e7edf1;padding:9px 12px;font-size:14px}
+.operator .ioRow{display:grid;grid-template-columns:90px 1fr 1.25fr 113px;gap:10px;padding:11px 12px;align-items:center;border-bottom:1px solid #dce4e9;font-size:14px}
+.operator .ioRow strong{justify-self:end}
+.operator .ioRow code{font-size:14px}
+.operator .normal{color:#0a674a;background:#e2f3ea;padding:22px;font-weight:650}
+.operator .alarmEvent{border-bottom:1px solid var(--rule);padding:15px 0}
+@media(max-width:900px),(max-height:610px){
+ .twin .operator{width:100vw;height:100dvh;border-radius:0;--pad:16px;font-size:14px}
+ .operator .panelTop,.operator .panelFoot{padding-block:7px;gap:12px}
+ .operator .panelTop span{padding-left:12px}
+ .operator .panelBody{padding-block:14px}
+ .twin .operator nav button{min-height:48px;font-size:13px;padding-inline:5px}
+ .operator .driveLayout{gap:16px}
+ .operator form{padding-right:15px}
+ .operator .value{padding-inline:12px}
+ .operator .sectionTitle{margin-bottom:12px}
+ .operator h2{font-size:20px}
+ .operator .legend{font-size:12px}
+ .twin .operator .panelFoot button{height:46px}
+}
+@media(max-width:720px){
+ .operator .panelTop span,.operator .panelTop small{display:none}
+ .operator .panelTop{justify-content:space-between}
+ .operator .driveLayout{grid-template-columns:1fr}
+ .operator form{border:0;padding:0}
+ .operator .ioRow{grid-template-columns:60px auto 74px;gap:4px;font-size:12px;padding-inline:0}
+ .operator .ioRow code{font-size:12px}
+ .operator .ioRow>span{grid-row:2;grid-column:1/3}
+ .operator .ioRow strong{grid-column:3;grid-row:1/3}
+ .operator .values{grid-template-columns:repeat(2,1fr);gap:12px 0}
+ .operator .value:nth-child(odd){border:0}
+ .operator .signals{gap:12px}
+ .operator .mode strong{font-size:16px}
+ .operator .mode{padding-left:7px}
+ .operator .mode small{font-size:11px}
+ .twin .operator .panelFoot button{font-size:14px;min-width:72px;padding:0 9px;width:auto}
+ .operator .panelFoot{gap:6px;padding-bottom:max(8px,env(safe-area-inset-bottom))}
+ .operator .sectionTitle{flex-wrap:wrap;gap:0}
+ .operator .sectionTitle h2{font-size:18px}
+ .twin .operator .alarmLink{font-size:12px;gap:3px}
+ .twin .operator nav button{flex-flow:column;gap:3px;font-size:11px;min-height:58px;padding:0}
+ .operator .schematic{margin:25px 0}
+ .operator .schematic text{font-size:20px}
+ .twin .openHmi{font-size:12px;padding:0 8px}
+ .twin .openHmi svg{display:none}
+ .twin .brand span{display:none}
+ .twin.inspecting .debugToggle{font-size:11px;padding-inline:6px}
+}
+@media(max-width:390px){
+ .twin{--gap:11px}
+ .twin .brand{font-size:19px}
+ .twin .brand svg{width:22px}
+ .twin .menus{gap:4px}
+ .twin .quality{padding:0 5px}
+ .twin .quality svg:first-child{display:none}
+ .operator .sectionTitle h2{font-size:16px}
+ .operator .value span{font-size:12px}
+}
+@media(max-height:510px){
+ .operator .panelTop,.operator .panelFoot{padding-block:3px}
+ .twin .operator nav button{min-height:44px}
+ .operator .schematic{max-width:520px}
+ .operator .mode strong{font-size:15px}
+ .operator .panelTop small{display:none}
+ .operator .panelTop button{margin-left:auto}
+ .operator .panelBody{padding-top:6px}
+}

@@ -17,7 +17,7 @@ export interface ControllerOutputs {
   StackLight_Red: boolean;
 }
 export type OperatingState =
-  "Stopped" | "Starting" | "Running" | "Adjusting" | "Stopping";
+  "Stopped" | "Starting" | "Running" | "Changing speed" | "Stopping";
 export interface Controller {
   scan(
     inputs: Readonly<ControllerInputs>,
@@ -42,7 +42,7 @@ export const localController: Controller = {
           ? "Starting"
           : Math.abs(i.Drive_ActualSpeed - target) < 1e-9
             ? "Running"
-            : "Adjusting";
+            : "Changing speed";
     o.StackLight_Green = state === "Running";
     o.StackLight_Amber = state !== "Running" && state !== "Stopped";
     o.StackLight_Red = false;
