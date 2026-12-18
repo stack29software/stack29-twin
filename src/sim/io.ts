@@ -1,0 +1,51 @@
+export interface OperatorRequests {
+  command: "start" | "stop" | "reset" | null;
+  speed: number;
+}
+export interface ControllerInputs {
+  PE01_Detected: boolean;
+  PE02_Detected: boolean;
+  Drive_Ready: boolean;
+  Drive_Running: boolean;
+  Drive_ActualSpeed: number;
+}
+export interface ControllerOutputs {
+  Drive_Enable: boolean;
+  Drive_SpeedReference: number;
+  StackLight_Green: boolean;
+  StackLight_Amber: boolean;
+  StackLight_Red: boolean;
+}
+export type OperatingState =
+  "Stopped" | "Starting" | "Running" | "Adjusting" | "Stopping";
+export interface Controller {
+  scan(
+    inputs: Readonly<ControllerInputs>,
+    requests: Readonly<OperatorRequests>,
+    outputs: ControllerOutputs,
+  ): OperatingState;
+}
+
+// A scan only sees the process image and requests. The enable latch lives
+// in the previous output, so a fresh process image also resets the controller.
+export const localController: Controller = {
+  scan(i, r, o) {
+    const run = r.command === null ? o.Drive_Enable : r.command === "start";
+    o.Drive_Enable = run && i.Drive_Ready;
+    const target = (o.Drive_SpeedReference = o.Drive_Enable ? r.speed : 0);
+    const state =
+      target === 0
+        ? i.Drive_Running
+          ? "Stopping"
+          : "Stopped"
+        : !i.Drive_Running
+          ? "Starting"
+          : Math.abs(i.Drive_ActualSpeed - target) < 1e-9
+            ? "Running"
+            : "Adjusting";
+    o.StackLight_Green = state === "Running";
+    o.StackLight_Amber = state !== "Running" && state !== "Stopped";
+    o.StackLight_Red = false;
+    return state;
+  },
+};

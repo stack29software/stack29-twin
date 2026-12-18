@@ -1,8 +1,8 @@
-# Planned work after the static design review
+# Development roadmap
 
-The finished visitor experience should open on an already running conveyor. A carton should trigger a sensor within five seconds, then the visitor can explore the engineering.
+The visitor view opens on a running conveyor. PE-02 first activates about 0.29 seconds after startup.
 
-- **Phase 1B** — Deterministic carton travel, moving belt and rollers, sensor feedback and a simple local controller. Advance the TypeScript simulation at a fixed timestep independent of React and rendering. Compare the same sequence at multiple rendering rates.
+- **Phase 1B · complete** — Fixed-step TypeScript mechanics, deterministic feeding, local controller, virtual I/O, sensor feedback and diagnostics. Verified at 30, 60 and 120 Hz input cadence.
 - **Phase 1C** — Select equipment and operate a React HMI with a full-screen mobile mode. Identify the controller as simulated. Keep operator requests, controller outputs, simulated VFD response, modelled movement and sensor feedback separate.
 - **Phase 1D** — A repeatable 30-second benchmark with warm-up, fixed path and quality, p95 and p99 frame times, and JSON export. Compare refinements against the baseline before adding detail. Evaluate adaptive resolution separately.
 - **Phase 2** — Run a genuine virtual PLC and an independent machinery simulation in containers. Keep the PLC private. Exchange state and commands with the browser through a gateway.

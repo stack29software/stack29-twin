@@ -1,0 +1,310 @@
+import * as T from "three";
+import { machine as d } from "../config";
+import type { Simulation } from "../sim/engine";
+import {
+  Parts,
+  front,
+  halfPi,
+  steel,
+  slot,
+  texture,
+  type Palette,
+} from "./parts";
+
+// Unwrap the entire endless skin in travel order. Both runs and both
+// semicircles use one map with an integer number of repeats around the loop.
+function belt() {
+  const points: [number, number, number, number][] = [];
+  for (const side of [1, -1]) {
+    const r = side === 1 ? d.radius : d.tailRadius,
+      x = side === 1 ? d.end : d.tailX;
+    for (let i = 0; i <= 48; i++) {
+      const a = (Math.PI * i) / 48,
+        nx = side * Math.sin(a),
+        ny = side * Math.cos(a);
+      points.push([x + r * nx, d.surface - r + r * ny, nx, ny]);
+    }
+  }
+  points.push(points[0]);
+  const pos: number[] = [],
+    uv: number[] = [],
+    indices: number[] = [],
+    normals: number[] = [];
+  let length = 0;
+  for (let i = 0; i < points.length; i++) {
+    const [x, y, nx, ny] = points[i];
+    if (i) length += Math.hypot(x - points[i - 1][0], y - points[i - 1][1]);
+    const n = i * 8;
+    for (const [a, b] of [
+      [0, 1],
+      [1, 2],
+      [2, 3],
+      [3, 0],
+    ]) {
+      for (const j of [a, b]) {
+        const t = j >= 2 ? d.beltThickness : 0;
+        const z = j === 0 || j === 3 ? -d.beltWidth / 2 : d.beltWidth / 2;
+        pos.push(x - t * nx, y - t * ny, z);
+        uv.push(length, (z + d.beltWidth / 2) / d.beltWidth);
+        normals.push(
+          ...(a === 0
+            ? [nx, ny, 0]
+            : a === 2
+              ? [-nx, -ny, 0]
+              : [0, 0, a === 1 ? 1 : -1]),
+        );
+      }
+      const k = n + 2 * a;
+      if (i < points.length - 1)
+        indices.push(k, k + 1, k + 8, k + 8, k + 1, k + 9);
+    }
+  }
+  const geometry = new T.BufferGeometry();
+  geometry.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
+  geometry.setAttribute("normal", new T.Float32BufferAttribute(normals, 3));
+  geometry.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
+  geometry.setIndex(indices);
+  const map = texture(1024, 512, (c) => {
+    c.fillStyle = "#f1f1f1";
+    c.fillRect(0, 0, 1024, 512);
+    let seed = 42;
+    const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 33000; i++) {
+      c.fillStyle = rand() < 0.5 ? "#1010100e" : "#ffffff99";
+      c.fillRect(rand() * 1024, rand() * 512, rand() * 10 + 1, 1);
+    }
+    // Slightly angled splice and intermittent edge witness marks.
+    c.fillStyle = "#13131349";
+    c.transform(1, 0, 0.12, 1, 0, 0);
+    c.fillRect(280, 0, 3, 512);
+    c.fillStyle = "#ffffffaa";
+    c.fillRect(284, 0, 1, 512);
+    c.resetTransform();
+    for (const y of [12, 494]) {
+      c.fillStyle = "#30303050";
+      for (let x = 44; x < 1024; x += 256) c.fillRect(x, y, 32, 5);
+    }
+  });
+  map.wrapS = T.RepeatWrapping;
+  map.repeat.x = Math.round(length / 1.35) / length;
+  const mesh = new T.Mesh(
+    geometry,
+    new T.MeshStandardMaterial({
+      color: 0x33373b,
+      metalness: 0.04,
+      roughness: 0.8,
+      map,
+    }),
+  );
+  mesh.name = "CV-01-belt";
+  mesh.receiveShadow = mesh.castShadow = true;
+  return mesh;
+}
+
+function rollers(m: Palette, root: T.Group) {
+  const cv = root.getObjectByName("CV-01")!;
+  const drums = [d.tailX, d.end].map((x, i) => {
+    const r = (i ? d.driveDiameter : d.returnDiameter) / 2;
+    const p = new Parts(
+      i ? "drive" : "return",
+      [x, d.surface - r - d.beltThickness, 0],
+      m,
+    );
+    p.cylinder([0, 0, 0], r, d.beltWidth + 0.018, steel, front, "alloy", 64);
+    p.cylinder([0, 0, 0], 0.021, d.side * 2, steel, front);
+    for (const side of [-1, 1]) {
+      const z = side * (d.side + d.rail / 2 + 0.043);
+      p.cylinder([0, 0, z], 0.016, 0.009, steel, front);
+      p.box([0, 0.009, z + side * 0.0046], [0.004, 0.011, 0.0004], slot);
+      p.box(
+        [0, r * 0.63, side * (d.beltWidth / 2 + 0.0091)],
+        [0.006, r * 0.57, 0.0004],
+        slot,
+      );
+    }
+    const g = p.finish();
+    cv.add(g);
+    return g;
+  });
+  const idlers = d.stations.map((x, i) => {
+    const r = d.idlerDiameter / 2;
+    const p = new Parts("idler" + i, [x, d.returnY(x) - r, 0], m);
+    p.cylinder([0, 0, 0], r, d.side * 2 - d.rail - 0.005, steel, front);
+    p.box([0, r, 0], [0.002, 0.0002, d.beltWidth], slot);
+    const g = p.finish();
+    cv.add(g);
+    return g;
+  });
+  const motor = root.getObjectByName("M-01")!;
+  const shaft = new Parts("gear-output", [0, 0, 0.154], m);
+  shaft.cylinder([0, 0, 0], 0.029, 0.006, slot, front);
+  shaft.box([0, 0.019, 0.0031], [0.004, 0.014, 0.0004], steel);
+  const output = shaft.finish();
+  const [x, y] = motor.userData.mounts.input;
+  const fan = new Parts("motor-shaft", [x, y, 0.454], m);
+  fan.cylinder([0, 0, 0], 0.018, 0.004, steel, front);
+  for (let i = 0; i < 5; i++) {
+    const a = (i * 2 * Math.PI) / 5;
+    fan.box(
+      [0.04 * Math.cos(a), 0.04 * Math.sin(a), 0],
+      [0.061, 0.012, 0.003],
+      0x495761,
+      "alloy",
+      0,
+      [0, 0, a],
+    );
+  }
+  const rotor = fan.finish();
+  motor.add(output, rotor);
+  return { drums, idlers, output, rotor };
+}
+
+function eye(root: T.Group, i: number) {
+  const mount = root.getObjectByName("PE-0" + (i + 1))!;
+  const led = new T.Mesh(
+    new T.SphereGeometry(0.0065, 12, 8),
+    new T.MeshStandardMaterial({ color: 0x593e15, emissive: 0xff9b17 }),
+  );
+  led.position.set(0, d.beams[i].y - d.axis, 0.06);
+  mount.add(led);
+  return led.material;
+}
+
+function guides() {
+  const group = new T.Group();
+  const material = new T.MeshBasicMaterial({
+    color: 0xff5020,
+    transparent: true,
+    opacity: 0.65,
+    depthTest: false,
+    depthWrite: false,
+  });
+  for (const b of d.beams) {
+    const path = new T.Mesh(
+      new T.CylinderGeometry(b.radius, b.radius, b.halfSpan * 2, 12),
+      material,
+    );
+    path.rotation.x = halfPi;
+    path.position.set(b.x, b.y, 0);
+    path.renderOrder = 10;
+    group.add(path);
+  }
+  for (let i = 0; i < d.maxProducts; i++) {
+    const wire = new T.LineSegments(
+      new T.EdgesGeometry(new T.BoxGeometry()),
+      new T.LineBasicMaterial({ color: 0xe45923 }),
+    );
+    group.add(wire);
+  }
+  group.visible = false;
+  return group;
+}
+
+function cartonPool(root: T.Group) {
+  const contact = texture(256, 256, (c) => {
+    for (const blur of [5, 17]) {
+      c.filter = "blur(" + blur + "px)";
+      c.fillStyle = "rgba(0,0,0,.7)";
+      c.fillRect(34, 34, 188, 188);
+    }
+  });
+  const shadow = new T.MeshBasicMaterial({
+    map: contact,
+    transparent: true,
+    depthWrite: false,
+  });
+  // Clip the contact patch to the planar belt at both transfer points.
+  shadow.onBeforeCompile = (shader) => {
+    shader.vertexShader =
+      "varying float worldX;\n" +
+      shader.vertexShader.replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\nworldX=(modelMatrix*vec4(position,1.)).x;",
+      );
+    shader.fragmentShader =
+      "varying float worldX;\n" +
+      shader.fragmentShader.replace(
+        "#include <clipping_planes_fragment>",
+        "if(worldX<" +
+          d.tailX.toFixed(6) +
+          " || worldX>" +
+          d.end.toFixed(6) +
+          ") discard;",
+      );
+  };
+  return d.parcels.map(({ size: [w, h, b] }, i) => {
+    const group = root.getObjectByName("PK-0" + (i + 1)) as T.Group;
+    const pad = new T.Mesh(
+      new T.PlaneGeometry((w * 256) / 188, (b * 256) / 188),
+      shadow,
+    );
+    pad.rotation.x = -halfPi;
+    pad.position.y = -h / 2 + 0.00035;
+    group.add(pad);
+    const pool = [group];
+    for (
+      let n = 1;
+      n < 1 + Math.ceil((d.maxProducts - 1) / d.parcels.length);
+      n++
+    ) {
+      const copy = group.clone();
+      copy.name = group.name + "-pool-" + n;
+      copy.visible = false;
+      root.add(copy);
+      pool.push(copy);
+    }
+    return pool;
+  });
+}
+
+export function motion(root: T.Group, m: Palette) {
+  const skin = belt();
+  root.getObjectByName("CV-01")!.add(skin);
+  const { drums, idlers, output, rotor } = rollers(m, root);
+  const lamps = [0, 1, 2].map((i) => {
+    const lamp = root.getObjectByName("lens" + i)!.children[0] as T.Mesh<
+      T.BufferGeometry,
+      T.MeshStandardMaterial
+    >;
+    lamp.material.emissive.setHex([0x20ef86, 0xffae19, 0xff3224][i]);
+    return lamp.material;
+  });
+  const leds = [eye(root, 0), eye(root, 1)];
+  const debug = guides();
+  root.add(debug);
+  const pool = cartonPool(root);
+  const used = pool.map(() => 0);
+  function update(sim: Simulation, showBeams: boolean) {
+    const s = sim.state,
+      t = sim.displayTravel;
+    skin.material.map!.offset.x = -((t * skin.material.map!.repeat.x) % 1);
+    output.rotation.z = drums[1].rotation.z = (-2 * t) / d.driveDiameter;
+    drums[0].rotation.z = (-2 * t) / d.returnDiameter;
+    rotor.rotation.z = output.rotation.z * d.ratio;
+    for (const g of idlers) g.rotation.z = (2 * t) / d.idlerDiameter;
+    lamps[0].emissiveIntensity = s.outputs.StackLight_Green ? 0.72 : 0;
+    lamps[1].emissiveIntensity = s.outputs.StackLight_Amber ? 0.75 : 0;
+    lamps[2].emissiveIntensity = s.outputs.StackLight_Red ? 0.7 : 0;
+    for (let i = 0; i < leds.length; i++)
+      leds[i].emissiveIntensity = s.sensors[i].detected ? 1.4 : 0;
+    debug.visible = showBeams;
+    used.fill(0);
+    for (let i = 0; i < d.maxProducts; i++) {
+      const p = s.products[i];
+      const wire = debug.children[i + 2];
+      wire.visible = !!p;
+      if (!p) continue;
+      const group = pool[p.kind][used[p.kind]++];
+      group.visible = true;
+      group.userData.productId = p.id;
+      group.position.x = Math.max(d.tailX, p.offset + t);
+      if (showBeams) {
+        wire.position.copy(group.position);
+        wire.scale.set(...d.productSizes[p.kind]);
+      }
+    }
+    for (let i = 0; i < pool.length; i++)
+      for (let j = used[i]; j < pool[i].length; j++) pool[i][j].visible = false;
+  }
+  return { update, debug };
+}

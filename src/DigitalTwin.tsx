@@ -1,3 +1,5 @@
+import { Diagnostics } from "./Diagnostics";
+import { Runtime } from "./runtime";
 import { Component, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { Canvas } from "@react-three/fiber";
@@ -66,6 +68,26 @@ const initial = params.get("quality");
 const levels = Object.keys(presets) as Quality[];
 const mm = (n: number) => Math.round(n * 1000).toLocaleString("en-GB") + " mm";
 export function DigitalTwin() {
+  const [runtime] = useState(() => new Runtime(params.get("stress") === "1"));
+  useEffect(() => {
+    if (params.get("stats") === "1") {
+      Object.assign(window, { twinReview: runtime });
+      return () => {
+        Reflect.deleteProperty(window, "twinReview");
+      };
+    }
+  }, [runtime]);
+  const diagnostics = params.get("debug") === "1";
+  const [expanded, setExpanded] = useState(diagnostics);
+  const [reduced, setReduced] = useState(
+    () => window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+  );
+  useEffect(() => {
+    const match = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const update = () => setReduced(match.matches);
+    match.addEventListener("change", update);
+    return () => match.removeEventListener("change", update);
+  }, []);
   const [quality, setQuality] = useState<Quality>(
     initial === "high" || initial === "low" ? initial : "medium",
   );
@@ -97,155 +119,179 @@ export function DigitalTwin() {
     };
   }, []);
   return (
-    <main className="twin" ref={container}>
-      <WebGLBoundary>
-        <Canvas
-          flat
-          shadows
-          frameloop="demand"
-          camera={{ fov: 31, near: 0.025, far: 55 }}
-          dpr={[0.75, presets[quality].dpr]}
-          gl={{ antialias: true, alpha: false }}
-          onCreated={({ gl }) =>
-            gl.domElement.addEventListener("webglcontextlost", () =>
-              setLost(true),
-            )
-          }
-          aria-label="Static 3D conveyor installation. Drag to orbit, pinch or scroll to zoom."
-        >
-          <Scene
-            exploring={setExploring}
-            quality={quality}
-            nav={nav}
-            stats={stats}
-          />
-        </Canvas>
-      </WebGLBoundary>
-      {lost && (
-        <section className="fallback" role="alert">
-          Graphics context lost.{" "}
-          <button onClick={() => location.reload()}>Reload view</button>
-        </section>
-      )}
-      <header>
-        <div className={exploring ? "brand hidden" : "brand"}>
-          <svg viewBox="0 0 36 36" width="35" height="35" aria-hidden>
-            <path
-              fill="#f15a24"
-              d="M1 9 18 1l17 8-17 8zM1 14l17 8 17-8v6l-17 8-17-8zM1 24l17 8 17-8v5l-17 8-17-8z"
-              transform="scale(1 .95)"
+    <main className={expanded ? "twin inspecting" : "twin"} ref={container}>
+      <div className="viewport">
+        <WebGLBoundary>
+          <Canvas
+            flat
+            shadows
+            frameloop="demand"
+            camera={{ fov: 31, near: 0.025, far: 55 }}
+            dpr={[0.75, presets[quality].dpr]}
+            gl={{ antialias: true, alpha: false }}
+            onCreated={({ gl }) =>
+              gl.domElement.addEventListener("webglcontextlost", () =>
+                setLost(true),
+              )
+            }
+            aria-label="Simulated 3D conveyor installation. Drag to orbit, pinch or scroll to zoom."
+          >
+            <Scene
+              runtime={runtime}
+              exploring={setExploring}
+              quality={quality}
+              nav={nav}
+              stats={stats}
             />
-          </svg>
-          Stack29<span>Digital twin</span>
-        </div>
-        <div className="menus" ref={menus}>
+          </Canvas>
+        </WebGLBoundary>
+        {lost && (
+          <section className="fallback" role="alert">
+            Graphics context lost.{" "}
+            <button onClick={() => location.reload()}>Reload view</button>
+          </section>
+        )}
+        <header>
+          <div className={exploring ? "brand hidden" : "brand"}>
+            <svg viewBox="0 0 36 36" width="35" height="35" aria-hidden>
+              <path
+                fill="#f15a24"
+                d="M1 9 18 1l17 8-17 8zM1 14l17 8 17-8v6l-17 8-17-8zM1 24l17 8 17-8v5l-17 8-17-8z"
+                transform="scale(1 .95)"
+              />
+            </svg>
+            Stack29<span>Digital twin</span>
+          </div>
+          <div className="menus" ref={menus}>
+            <button
+              className="surface quality"
+              aria-expanded={panel === "quality"}
+              aria-label={"Graphics quality, " + quality}
+              onClick={() => setPanel(panel === "quality" ? null : "quality")}
+            >
+              <Icon name="settings" />
+              {quality}
+              <Icon name="down" />
+            </button>
+            <button
+              className="surface"
+              aria-label="View controls"
+              title="View controls"
+              aria-expanded={panel === "help"}
+              onClick={() => setPanel(panel === "help" ? null : "help")}
+            >
+              <Icon name="help" />
+            </button>
+            {panel === "quality" && (
+              <div className="surface panel">
+                <strong>Graphics quality</strong>
+                {levels.map((level) => (
+                  <button
+                    key={level}
+                    aria-pressed={quality === level}
+                    onClick={() => {
+                      setQuality(level);
+                      setPanel(null);
+                    }}
+                  >
+                    {level}
+                    {quality === level && <Icon name="check" />}
+                  </button>
+                ))}
+              </div>
+            )}
+            {panel === "help" && (
+              <div className="surface panel">
+                <strong>View controls</strong>
+                <dl>
+                  <dt>Orbit</dt>
+                  <dd>Drag</dd>
+                  <dt>Pan</dt>
+                  <dd>Right-drag or use two fingers</dd>
+                  <dt>Zoom</dt>
+                  <dd>Scroll or pinch</dd>
+                </dl>
+              </div>
+            )}
+          </div>
+        </header>
+        {!expanded && params.get("stats") === "1" && (
+          <pre className="stats" ref={setStats}>
+            Idle
+          </pre>
+        )}
+        {diagnostics && (
           <button
-            className="surface quality"
-            aria-expanded={panel === "quality"}
-            aria-label={"Graphics quality, " + quality}
-            onClick={() => setPanel(panel === "quality" ? null : "quality")}
+            className="surface debugToggle"
+            aria-expanded={expanded}
+            onClick={() => setExpanded(!expanded)}
           >
-            <Icon name="settings" />
-            {quality}
-            <Icon name="down" />
+            {expanded ? "Hide diagnostics" : "Diagnostics"}
           </button>
+        )}
+        {reduced && !diagnostics && (
           <button
-            className="surface"
-            aria-label="View controls"
-            title="View controls"
-            aria-expanded={panel === "help"}
-            onClick={() => setPanel(panel === "help" ? null : "help")}
+            className="surface debugToggle"
+            onClick={() => {
+              runtime.sim.resume();
+              setReduced(false);
+            }}
           >
-            <Icon name="help" />
+            Play simulation
           </button>
-          {panel === "quality" && (
-            <div className="surface panel">
-              <strong>Graphics quality</strong>
-              {levels.map((level) => (
+        )}
+        <footer>
+          <div className={exploring ? "caption hidden" : "caption"}>
+            <div className="eyebrow">
+              <b>CV-01</b> Local simulation
+            </div>
+            <h1>Belt conveyor</h1>
+            <div className="dimensions">
+              {mm(dimensions.length)} length <i />
+              {mm(dimensions.beltWidth)} belt <i />
+              {mm(dimensions.surface)} height
+            </div>
+          </div>
+          <div className="surface toolbar">
+            <button
+              aria-label="Zoom out"
+              title="Zoom out"
+              onClick={() => nav.current?.zoom(1.22)}
+            >
+              <Icon name="minus" />
+            </button>
+            <button
+              aria-label="Zoom in"
+              title="Zoom in"
+              onClick={() => nav.current?.zoom(1 / 1.22)}
+            >
+              <Icon name="plus" />
+            </button>
+            <i />
+            <button className="reset" onClick={() => nav.current?.reset()}>
+              <Icon name="reset" />
+              Reset view
+            </button>
+            {document.fullscreenEnabled && (
+              <>
+                <i />
                 <button
-                  key={level}
-                  aria-pressed={quality === level}
-                  onClick={() => {
-                    setQuality(level);
-                    setPanel(null);
-                  }}
+                  aria-label={full ? "Exit full screen" : "Full screen"}
+                  title={full ? "Exit full screen" : "Full screen"}
+                  onClick={() =>
+                    full
+                      ? document.exitFullscreen()
+                      : container.current?.requestFullscreen()
+                  }
                 >
-                  {level}
-                  {quality === level && <Icon name="check" />}
+                  <Icon name={full ? "shrink" : "expand"} />
                 </button>
-              ))}
-            </div>
-          )}
-          {panel === "help" && (
-            <div className="surface panel">
-              <strong>View controls</strong>
-              <dl>
-                <dt>Orbit</dt>
-                <dd>Drag</dd>
-                <dt>Pan</dt>
-                <dd>Right-drag or use two fingers</dd>
-                <dt>Zoom</dt>
-                <dd>Scroll or pinch</dd>
-              </dl>
-            </div>
-          )}
-        </div>
-      </header>
-      {params.get("stats") === "1" && (
-        <pre className="stats" ref={setStats}>
-          Idle
-        </pre>
-      )}
-      <footer>
-        <div className={exploring ? "caption hidden" : "caption"}>
-          <div className="eyebrow">
-            <b>CV-01</b> Design preview
+              </>
+            )}
           </div>
-          <h1>Belt conveyor</h1>
-          <div className="dimensions">
-            {mm(dimensions.length)} length <i />
-            {mm(dimensions.beltWidth)} belt <i />
-            {mm(dimensions.surface)} height
-          </div>
-        </div>
-        <div className="surface toolbar">
-          <button
-            aria-label="Zoom out"
-            title="Zoom out"
-            onClick={() => nav.current?.zoom(1.22)}
-          >
-            <Icon name="minus" />
-          </button>
-          <button
-            aria-label="Zoom in"
-            title="Zoom in"
-            onClick={() => nav.current?.zoom(1 / 1.22)}
-          >
-            <Icon name="plus" />
-          </button>
-          <i />
-          <button className="reset" onClick={() => nav.current?.reset()}>
-            <Icon name="reset" />
-            Reset view
-          </button>
-          {document.fullscreenEnabled && (
-            <>
-              <i />
-              <button
-                aria-label={full ? "Exit full screen" : "Full screen"}
-                title={full ? "Exit full screen" : "Full screen"}
-                onClick={() =>
-                  full
-                    ? document.exitFullscreen()
-                    : container.current?.requestFullscreen()
-                }
-              >
-                <Icon name={full ? "shrink" : "expand"} />
-              </button>
-            </>
-          )}
-        </div>
-      </footer>
+        </footer>
+      </div>
+      {expanded && <Diagnostics runtime={runtime} stats={setStats} />}
     </main>
   );
 }

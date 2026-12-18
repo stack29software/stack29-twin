@@ -47,7 +47,6 @@ export function motor(d: Layout, m: Palette) {
     p.box([-0.065, -0.035, z], [0.271, 0.215, 0.008], blue, "paint", 0.004);
   p.cylinder([0, 0, 0.135], 0.054, 0.019, blue, front, "paint");
   p.cylinder([0, 0, 0.147], 0.04, 0.01, steel, front);
-  p.cylinder([0, 0, 0.154], 0.029, 0.006, slot, front);
   for (let i = 0; i < 6; i++) {
     const angle = (i * Math.PI) / 3;
     p.hex([Math.cos(angle) * 0.046, Math.sin(angle) * 0.046, 0.148], 0.006);
@@ -79,7 +78,7 @@ export function motor(d: Layout, m: Palette) {
   }
   p.cylinder([x, y, 0.405], 0.098, 0.072, dark, front, "paint", 40);
   p.cylinder([x, y, 0.446], 0.089, 0.012, blue, front, "paint", 40);
-  p.cylinder([x, y, 0.454], 0.074, 0.006, rubber, front, "rubber", 40);
+  p.cylinder([x, y, 0.45], 0.074, 0.004, rubber, front, "rubber", 40);
   for (let i = -6; i <= 6; i++) {
     const v = i * 0.011;
     p.box(
@@ -256,7 +255,12 @@ export function cabinet(d: Layout, m: Palette) {
   p.cylinder([bx, h + 0.14, 0], 0.041, 0.048, rubber);
   for (const [i, color] of [0x127e56, 0xea951e, 0xc32d27].entries()) {
     const y = h + 0.198 + i * 0.077;
-    p.cylinder([bx, y, 0], 0.041, 0.069, color, undefined, "glass", 32);
+    const lens = new Parts("lens" + i, [bx, y, 0], {
+      ...m,
+      glass: m.glass.clone(),
+    });
+    lens.cylinder([0, 0, 0], 0.041, 0.069, color, undefined, "glass", 32);
+    p.group.add(lens.finish());
     for (const dy of [-0.021, -0.009, 0.009, 0.021])
       p.cylinder([bx, y + dy, 0], 0.042, 0.0025, color, undefined, "glass", 32);
     p.cylinder([bx, y + 0.038, 0], 0.042, 0.008, rubber);
@@ -323,6 +327,7 @@ export function cartons(d: Layout, m: Palette) {
       0.047,
       stamp,
     );
+    p.combineDecals();
     return p.finish();
   });
 }

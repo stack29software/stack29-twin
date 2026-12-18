@@ -1,3 +1,4 @@
+import type { Runtime } from "./runtime";
 import {
   useEffect,
   useImperativeHandle,
@@ -10,7 +11,7 @@ import {
 import { useFrame, useThree } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
 import { DirectionalLight, PerspectiveCamera } from "three";
-import { bounds, constrainPan, home } from "./camera";
+import { constrainPan, home } from "./camera";
 import {
   installation,
   disposeModel,
@@ -56,11 +57,13 @@ function Telemetry({ output }: { output: HTMLElement }) {
 }
 
 export function Scene({
+  runtime,
   quality,
   nav,
   stats,
   exploring,
 }: {
+  runtime: Runtime;
   exploring: (moved: boolean) => void;
   quality: Quality;
   nav: Ref<Navigation>;
@@ -69,7 +72,7 @@ export function Scene({
   const model = useMemo(installation, []);
   const env = useMemo(environment, []);
   const floor = useMemo(floorMap, []);
-  const boxes = useMemo(() => bounds(model), [model]);
+  const boxes = model.boxes;
   const { width, height } = useThree((s) => s.size);
   const camera = useThree((s) => s.camera) as PerspectiveCamera;
   const invalidate = useThree((s) => s.invalidate);
@@ -85,11 +88,20 @@ export function Scene({
   }, [shadow, invalidate]);
   useEffect(
     () => () => {
-      disposeModel(model);
+      disposeModel(model.root);
       env.dispose();
       floor.dispose();
     },
     [model, env, floor],
+  );
+  useLayoutEffect(
+    () =>
+      runtime.connect(() => {
+        model.update(runtime.sim, runtime.beams);
+        sun.current.shadow.needsUpdate = true;
+        invalidate();
+      }),
+    [runtime, model, invalidate],
   );
   function reset() {
     exploring(false);
@@ -158,7 +170,7 @@ export function Scene({
         <planeGeometry args={[10, 10]} />
         <shadowMaterial opacity={0.052} color="#142231" depthWrite={false} />
       </mesh>
-      <primitive object={model} />
+      <primitive object={model.root} />
       <OrbitControls
         ref={controls}
         onStart={() => exploring(true)}

@@ -36,6 +36,7 @@ async function gesture(client, from, to) {
 try {
   const page = await open(1440, 900);
   await shot(page, "desktop");
+  await page.emulateMedia({ reducedMotion: "reduce" });
   const initial = await pixels(page);
   await changed(page, () => drag(page, 110, 55), "mouse orbit");
   await changed(page, () => drag(page, 95, 40, "right"), "mouse pan");
@@ -54,6 +55,7 @@ try {
   await page.close();
   const phone = await open(390, 844, 3);
   await shot(phone, "portrait", "device");
+  await phone.emulateMedia({ reducedMotion: "reduce" });
   const client = await phone.context().newCDPSession(phone);
   await changed(
     phone,
@@ -109,6 +111,37 @@ try {
   }
   console.log("resize + all DPR caps OK");
   await phone.close();
+  const dev = await open(1440, 900, 1, "?debug=1&stats=1");
+  const button = (name) => dev.getByRole("button", { name, exact: true });
+  await shot(dev, "diagnostics");
+  await button("Pause").click();
+  const read = () => dev.evaluate(() => window.twinReview.sim.state);
+  const before = await read();
+  await button("Step").click();
+  assert.ok(Math.abs((await read()).time - before.time - 0.01) < 1e-8);
+  await dev.getByLabel("Show beams and carton bounds").check();
+  await dev.getByLabel("Automatic feed").uncheck();
+  await button("Add carton").click();
+  assert.equal((await read()).active, before.active + 1);
+  await button("Reset counters").click();
+  await button("Stop").click();
+  await button("Resume").click();
+  await dev.setViewportSize({ width: 390, height: 844 });
+  await dev.waitForTimeout(1100);
+  const stopped = await read();
+  assert.equal(stopped.mode, "Stopped");
+  await dev.waitForTimeout(340);
+  assert.equal(await dev.locator(".stats").textContent(), "Idle");
+  assert.ok((await read()).time > stopped.time);
+  await button("Start").click();
+  await dev.waitForTimeout(120);
+  const moving = await read();
+  assert.ok(moving.mechanical.speed > 0 && moving.outputs.StackLight_Amber);
+  await dev.getByLabel("Simulation speed").selectOption("0.25");
+  await button("Reset simulation").click();
+  assert.equal((await read()).introduced, 3);
+  await dev.close();
+  console.log("diagnostics controls, stop, idle, start and reset OK");
   const fallback = await browser.newPage();
   await fallback.addInitScript(() => {
     const get = HTMLCanvasElement.prototype.getContext;

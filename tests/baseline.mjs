@@ -1,25 +1,55 @@
 import assert from "node:assert/strict";
 import { browser, open } from "./browser.mjs";
 
-const timeGPU = process.env.TWIN_GPU === "1";
+const timeGPU = process.env.TWIN_GPU !== "0";
 
 // One full revolution at constant elevation. Use real OrbitControls input and
 // measure intervals between WebGL clears instead of assuming each RAF drew.
-async function orbit(page, duration) {
+async function orbit(page, duration, moving) {
   return page.evaluate(
-    async ([ms, gpu]) => {
+    async ([ms, gpu, moving]) => {
       const canvas = document.querySelector("canvas");
       const gl = canvas.getContext("webgl2");
       const clears = [];
       const clear = gl.clear;
-      // Optional second run. Bound only the synchronous colour pass, with no
-      // fence waits. Timer results are read after the camera has come to rest.
+      let drawing = false;
+      let calls = 0,
+        maxCalls = 0,
+        triangles = 0,
+        maxTriangles = 0;
+      const methods = [
+        "drawElements",
+        "drawArrays",
+        "drawElementsInstanced",
+        "drawArraysInstanced",
+      ];
+      const originals = methods.map((k) => gl[k]);
+      methods.forEach((k, j) => {
+        gl[k] = function (...args) {
+          calls++;
+          if (args[0] === gl.TRIANGLES)
+            triangles +=
+              (args[k.includes("Elements") ? 1 : 2] *
+                (k.endsWith("Instanced") ? args.at(-1) : 1)) /
+              3;
+          return originals[j].apply(this, args);
+        };
+      });
+      // Group shadow and colour clears in one synchronous WebGL render.
       const ext = gpu && gl.getExtension("EXT_disjoint_timer_query_webgl2");
       const queries = [];
       if (ext) gl.getParameter(ext.GPU_DISJOINT_EXT);
       gl.clear = function (...args) {
-        if (args[0] & gl.COLOR_BUFFER_BIT) clears.push(performance.now());
-        if (ext && clears.length % 10 === 1 && args[0] & gl.COLOR_BUFFER_BIT) {
+        if (drawing) return clear.apply(gl, args);
+        drawing = true;
+        clears.push(performance.now());
+        queueMicrotask(() => {
+          drawing = false;
+          maxCalls = Math.max(maxCalls, calls);
+          maxTriangles = Math.max(maxTriangles, triangles);
+          calls = triangles = 0;
+        });
+        if (ext && clears.length % 10 === 1) {
           const q = gl.createQuery();
           gl.beginQuery(ext.TIME_ELAPSED_EXT, q);
           queries.push(q);
@@ -46,16 +76,16 @@ async function orbit(page, duration) {
           }),
         );
       }
-      pointer("pointerdown", 0);
+      if (moving) pointer("pointerdown", 0);
       await new Promise((resolve) => {
         const start = performance.now();
         function frame() {
           const t = Math.min(1, (performance.now() - start) / ms);
-          pointer("pointermove", t);
+          if (moving) pointer("pointermove", t);
           if (t < 1) requestAnimationFrame(frame);
           else
             requestAnimationFrame(() => {
-              pointer("pointerup", 1);
+              if (moving) pointer("pointerup", 1);
               resolve();
             });
         }
@@ -63,7 +93,9 @@ async function orbit(page, duration) {
       });
       observer.disconnect();
       const end = clears.length;
-      await new Promise((resolve) => setTimeout(resolve, 650));
+      if (window.twinReview.sim.status === "Paused")
+        await new Promise((resolve) => setTimeout(resolve, 340));
+      methods.forEach((k, j) => (gl[k] = originals[j]));
       gl.clear = clear;
       const valid = ext && !gl.getParameter(ext.GPU_DISJOINT_EXT);
       const gpuMs = valid
@@ -90,6 +122,12 @@ async function orbit(page, duration) {
             }
           : "unmeasured",
         frames: end,
+        maxCalls,
+        maxTriangles,
+        p95: times[Math.ceil(times.length * 0.95) - 1],
+        p99: times[Math.ceil(times.length * 0.99) - 1],
+        scanUs: window.twinReview.microseconds,
+        active: window.twinReview.sim.state.active,
         elapsed: clears[end - 1] - clears[0],
         fps: 1000 / mean,
         mean,
@@ -103,43 +141,56 @@ async function orbit(page, duration) {
         extraFrames: clears.length - end,
       };
     },
-    [duration, timeGPU],
+    [duration, timeGPU, moving],
   );
 }
 
 try {
   console.log("Chrome", browser.version());
-  for (const [width, height, dpr] of [
-    [1440, 900, 1],
-    [390, 844, 3],
-    [844, 390, 3],
-  ]) {
-    if (timeGPU && dpr !== 1) continue;
-    const page = await open(width, height, dpr, "?stats=1&quality=medium");
-    console.log(
-      width,
-      height,
-      await page.evaluate(() => {
-        const gl = document.querySelector("canvas").getContext("webgl2");
-        const js = performance
-          .getEntriesByType("resource")
-          .filter((e) => e.name.endsWith(".js"));
-        return {
-          renderer: gl.getParameter(
-            gl.getExtension("WEBGL_debug_renderer_info")
-              .UNMASKED_RENDERER_WEBGL,
-          ),
-          jsBytes: js.reduce((a, b) => a + b.encodedBodySize, 0),
-        };
-      }),
+  for (const scenario of ["A", "B", "C", "D"]) {
+    const moving = scenario === "A" || scenario === "C";
+    const page = await open(
+      1440,
+      900,
+      1,
+      "?stats=1&quality=medium" + (scenario === "D" ? "&stress=1" : ""),
     );
-    await orbit(page, 2000);
+    const client = await page.context().newCDPSession(page);
+    const heap = async () => {
+      await client.send("HeapProfiler.collectGarbage");
+      return (await client.send("Runtime.getHeapUsage")).usedSize;
+    };
+    await page.evaluate((scenario) => {
+      const r = window.twinReview;
+      r.reset();
+      if (scenario === "A") r.sim.pause();
+      if (scenario === "D") for (let n = 0; n < 48; n++) r.sim.advance(0.25);
+      r.refresh();
+    }, scenario);
+    if (scenario === "A")
+      console.log(
+        await page.evaluate(() => {
+          const gl = document.querySelector("canvas").getContext("webgl2");
+          return [
+            gl.getParameter(
+              gl.getExtension("WEBGL_debug_renderer_info")
+                .UNMASKED_RENDERER_WEBGL,
+            ),
+            performance
+              .getEntriesByType("resource")
+              .filter((e) => e.name.endsWith(".js"))
+              .map((e) => e.encodedBodySize),
+          ];
+        }),
+      );
+    await orbit(page, 2000, moving);
     await page.getByText("Reset view").click();
-    await page.waitForTimeout(500);
-    const result = await orbit(page, 10000);
-    console.log(result);
+    const before = await heap();
+    const result = await orbit(page, 10000, moving);
+    console.log(scenario, result, "live heap bytes", before, await heap());
     assert.ok(result.peakCalls > 0);
-    assert.equal(result.idle, "Idle");
+    if (scenario === "A") assert.equal(result.idle, "Idle");
+    if (scenario === "D") assert.equal(result.active, 5);
     await page.close();
   }
 } finally {

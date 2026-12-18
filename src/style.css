@@ -293,3 +293,204 @@
     padding: 0 6px;
   }
 }
+.twin .viewport {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+}
+.twin.inspecting {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 330px;
+  grid-template-rows: minmax(0, 1fr);
+}
+.twin .debugToggle {
+  position: absolute;
+  top: var(--gap);
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 12px;
+  white-space: nowrap;
+  padding: 0 13px;
+}
+.twin .diagnostics {
+  overflow: auto;
+  overscroll-behavior: contain;
+  user-select: text;
+  background: white;
+  border-left: 1px solid #d4dbe1;
+  font-size: 12px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+  scrollbar-width: thin;
+}
+.twin .diagnostics section {
+  padding: 13px 17px;
+  border-bottom: 1px solid #e0e5eb;
+}
+.twin .diagnostics h2,
+.twin .diagHeading,
+.twin .reading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.twin .diagHeading {
+  position: sticky;
+  top: 0;
+  background: #19232e;
+  color: white;
+  padding: 15px 17px;
+  z-index: 1;
+}
+.twin .diagHeading span,
+.twin .diagnostics h2 span {
+  background: #e2edfa;
+  color: #284461;
+  border-radius: 5px;
+  padding: 2px 7px;
+  font-weight: 550;
+  font-size: 11px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.twin .diagnostics h2 {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin: 0 0 9px;
+  color: #506071;
+}
+.twin .reading {
+  margin: 4px 0;
+  color: #485361;
+}
+.twin .reading output {
+  font-weight: 600;
+  color: #182637;
+}
+.twin .diagButtons {
+  display: flex;
+  gap: 6px;
+  margin: 8px 0;
+}
+.twin .diagnostics :is(button, select) {
+  flex: 1 0 auto;
+  font: inherit;
+  color: #162433;
+  border: 1px solid #ccd4dc;
+  background: #f7f9fb;
+  border-radius: 7px;
+  height: 34px;
+  cursor: pointer;
+}
+.twin .diagButtons button:first-child {
+  background: #263847;
+  color: white;
+  border-color: #263847;
+}
+.twin .diagnostics button:hover {
+  box-shadow: inset 0 0 0 2px #8c9cad;
+}
+.twin .diagnostics .wide {
+  width: 100%;
+}
+.twin .diagnostics label,
+.twin .diagnostics summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 9px 0;
+  cursor: pointer;
+}
+.twin .diagnostics summary {
+  display: list-item;
+}
+.twin .diagnostics input {
+  margin: 0;
+  accent-color: #de4a15;
+  cursor: pointer;
+}
+.twin .diagnostics input[type="range"] {
+  width: 100%;
+}
+.twin .diagnostics .stats {
+  position: static;
+  font-size: 12px;
+}
+.twin .diagnostics .occupied {
+  color: #ad470a;
+}
+.twin .eye + .eye {
+  border-top: 1px solid #e2e6eb;
+  padding-top: 4px;
+}
+@media (max-width: 1150px) {
+  .twin.inspecting .brand span,
+  .twin.inspecting .dimensions {
+    display: none;
+  }
+  .twin.inspecting {
+    --gap: 12px;
+    grid-template-columns: minmax(0, 1fr) 302px;
+  }
+  .twin .debugToggle {
+    left: var(--gap);
+    top: calc(var(--gap) + 51px);
+    transform: none;
+    height: 33px;
+  }
+  .twin.inspecting .caption {
+    display: none;
+  }
+  .twin.inspecting footer {
+    justify-content: center;
+  }
+}
+@media (max-width: 740px) and (orientation: portrait) {
+  .twin.inspecting {
+    grid-template-columns: 100%;
+    grid-template-rows: 52% 48%;
+  }
+  .twin.inspecting .brand,
+  .twin.inspecting .caption {
+    display: none;
+  }
+  .twin.inspecting header {
+    justify-content: flex-end;
+  }
+  .twin.inspecting .debugToggle {
+    top: var(--gap);
+    height: 44px;
+  }
+  .twin.inspecting footer {
+    bottom: 5px;
+  }
+  .twin.inspecting .toolbar {
+    padding: 0;
+  }
+  .twin .diagnostics {
+    border-top: 1px solid #dde4e9;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}
+@media (max-width: 860px) and (orientation: landscape) {
+  .twin.inspecting .brand {
+    display: none;
+  }
+  .twin.inspecting header {
+    justify-content: flex-end;
+  }
+  .twin.inspecting .debugToggle {
+    top: var(--gap);
+    height: 44px;
+  }
+}
+@media (pointer: coarse) {
+  .twin .diagnostics :is(button, select) {
+    height: 42px;
+  }
+}

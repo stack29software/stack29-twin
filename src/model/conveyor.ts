@@ -1,10 +1,8 @@
-import * as T from "three";
 import type { Layout, Point } from "../config";
 import {
   Parts,
   type Palette,
   front,
-  halfPi,
   aluminium,
   slot,
   rubber,
@@ -110,13 +108,13 @@ function frame(p: Parts, d: Layout) {
       // Return idler shafts seat in the leg uprights.
 
       p.cylinder(
-        [x, axis - d.radius - 0.022, z],
+        [x, d.returnY(x) - d.idlerDiameter / 2, z],
         0.012,
         r + 0.014,
         bolt,
         front,
       );
-      p.hex([x, axis - d.radius - 0.022, s * (outer + 0.011)]);
+      p.hex([x, d.returnY(x) - d.idlerDiameter / 2, s * (outer + 0.011)]);
       p.box(
         [x, 0.2425 + r / 2, s * (side - r / 2 - 0.026)],
         [0.04, r, 0.052],
@@ -125,42 +123,45 @@ function frame(p: Parts, d: Layout) {
       p.hex([x, 0.263, s * (outer + 0.004)]);
     }
     for (const i of signs) {
-      const x = i * end;
-      p.box([x - i * 0.046, axis, z], [0.19, 0.126, r], steel, "alloy", 0.009);
+      const x = i === 1 ? end : d.tailX;
+      const centerY = i === 1 ? axis : y - d.tailRadius;
       p.box(
-        [x - i * 0.012, axis, s * (outer + 0.008)],
+        [x - i * 0.046, centerY, z],
+        [0.19, 0.126, r],
+        steel,
+        "alloy",
+        0.009,
+      );
+      p.box(
+        [x - i * 0.012, centerY, s * (outer + 0.008)],
         [0.131, 0.091, 0.016],
         slot,
         "paint",
         0.009,
       );
       p.cylinder(
-        [x, axis, s * (outer + 0.024)],
+        [x, centerY, s * (outer + 0.024)],
         0.041,
         0.021,
         slot,
         front,
         "paint",
       );
-      p.cylinder([x, axis, s * (outer + 0.035)], 0.026, 0.011, bolt, front);
-      p.cylinder([x, axis, s * (outer + 0.043)], 0.016, 0.009, steel, front);
+      p.cylinder([x, centerY, s * (outer + 0.035)], 0.026, 0.011, bolt, front);
       for (const a of signs)
         for (const b of signs)
           p.hex(
-            [x + a * 0.049 - i * 0.012, axis + 0.032 * b, s * (outer + 0.02)],
+            [
+              x + a * 0.049 - i * 0.012,
+              centerY + 0.032 * b,
+              s * (outer + 0.02),
+            ],
             0.008,
           );
     }
   }
   for (const x of stations) {
     extrusion(p, [x, 0.22, 0], [r, r, side * 2 - r], 2);
-    p.cylinder(
-      [x, axis - d.radius - 0.022, 0],
-      0.022,
-      side * 2 - r - 0.005,
-      steel,
-      front,
-    );
   }
   for (const s of signs) {
     extrusion(
@@ -189,47 +190,10 @@ function frame(p: Parts, d: Layout) {
     p.box([x, d.trayY - 0.029, side - 0.068], [0.034, 0.008, 0.091], steel);
 }
 
-function belt(p: Parts, d: Layout) {
-  const {
-    end,
-    radius,
-    axis,
-    beltWidth: w,
-    beltThickness: t,
-    drumRadius: r,
-    side,
-  } = d;
-  for (const i of signs) {
-    const x = i * end;
-    p.box(
-      [0, axis + i * (radius - t / 2), 0],
-      [2 * end, t, w],
-      0x33373b,
-      "rubber",
-    );
-    p.cylinder([x, axis, 0], r, w + 0.018, steel, front, "alloy", 64);
-    p.cylinder([x, axis, 0], 0.021, side * 2, steel, front);
-    const arc = new T.Shape();
-    arc.absarc(0, 0, radius, -halfPi, halfPi, false);
-    arc.absarc(0, 0, r, halfPi, -halfPi, true);
-    arc.closePath();
-    const wrap = new T.ExtrudeGeometry(arc, {
-      depth: w,
-      curveSegments: 16,
-      bevelEnabled: false,
-    });
-    p.add(wrap, [x, axis, -w / 2], 0x33373b, "rubber", [
-      0,
-      0,
-      i === 1 ? 0 : Math.PI,
-    ]);
-  }
-}
-
 export function conveyor(d: Layout, m: Palette) {
   const p = new Parts("CV-01", [0, 0, 0], m, { drive: d.drive });
   frame(p, d);
-  belt(p, d);
+
   const plate = texture(512, 112, (c) => {
     c.fillStyle = "#212831";
     c.fillRect(0, 0, 512, 112);
@@ -240,41 +204,16 @@ export function conveyor(d: Layout, m: Palette) {
     c.fillText("CV–01   →", 55, 80);
   });
   p.decal([-0.44, d.axis, d.side + d.rail / 2 + 0.001], 0.29, 0.063, plate);
-  // Soft belt contact at each carton footprint, baked for this static review.
-  const contact = texture(1536, 256, (c) => {
-    const u = 1536 / (2 * d.end),
-      v = 256 / d.beltWidth;
-    for (const {
-      center: [x, , z],
-      size: [w, , b],
-    } of d.parcels) {
-      for (const blur of [0.012, 0.048]) {
-        c.filter = "blur(" + blur * u + "px)";
-        c.fillStyle = "rgba(0,0,0,.73)";
-        c.fillRect(
-          (x + d.end - w / 2) * u,
-          (z + d.beltWidth / 2 - b / 2) * v,
-          w * u,
-          b * v,
-        );
-      }
-    }
-  });
-  p.decal([0, d.surface + 0.00035, 0], d.end * 2, d.beltWidth, contact, [
-    -halfPi,
-    0,
-    0,
-  ]);
   return p.finish();
 }
 
 export function photoEye(d: Layout, m: Palette, index: number) {
   const z = d.side + d.rail / 2,
     x = d.sensors[index],
-    h = d.surface - d.axis + 0.138;
+    h = d.beams[index].y - d.axis;
   const p = new Parts("PE-0" + (index + 1), [x, d.axis, z], m, {
-    beam: [0, h, -0.024],
-    reflector: [0, h, -2 * z + 0.024],
+    beam: [0, h, d.beams[index].halfSpan - z],
+    reflector: [0, h, -d.beams[index].halfSpan - z],
   });
   for (const s of signs) {
     const rear = s === -1;

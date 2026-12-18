@@ -1,3 +1,5 @@
+import { motion } from "./motion";
+import { bounds } from "../camera";
 import * as T from "three";
 import { machine as d } from "../config";
 import { cabinet, cartons, motor } from "./equipment";
@@ -15,7 +17,9 @@ export function installation() {
     ...cartons(d, m),
   );
   root.updateMatrixWorld(true);
-  return root;
+  const boxes = bounds(root);
+  const moving = motion(root, m);
+  return { root, boxes, ...moving };
 }
 
 export function environment() {
@@ -97,15 +101,19 @@ export function floorMap() {
 }
 export function disposeModel(group: T.Group) {
   const materials = new Set<T.MeshStandardMaterial>();
+  const geometries = new Set<T.BufferGeometry>();
+  const maps = new Set<T.Texture>();
   group.traverse((o) => {
-    if (o instanceof T.Mesh) {
-      o.geometry.dispose();
+    if (o instanceof T.Mesh || o instanceof T.LineSegments) {
+      geometries.add(o.geometry);
       materials.add(o.material);
       if (o instanceof T.InstancedMesh) o.dispose();
     }
   });
   materials.forEach((m) => {
-    m.map?.dispose();
+    if (m.map) maps.add(m.map);
     m.dispose();
   });
+  geometries.forEach((g) => g.dispose());
+  maps.forEach((map) => map.dispose());
 }

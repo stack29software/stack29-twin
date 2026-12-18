@@ -196,6 +196,31 @@ export class Parts {
     face.receiveShadow = true;
     this.group.add(face);
   }
+  // Each carton has five independent printed faces but just two inks.
+  combineDecals() {
+    const byMap = new Map<
+      T.Texture,
+      T.Mesh<T.PlaneGeometry, T.MeshStandardMaterial>[]
+    >();
+    for (const child of this.group.children) {
+      if (!(child instanceof T.Mesh)) continue;
+      const map = child.material.map;
+      if (!byMap.has(map)) byMap.set(map, []);
+      byMap.get(map)!.push(child);
+    }
+    for (const faces of byMap.values()) {
+      const merged = mergeGeometries(
+        faces.map((face) => {
+          face.updateMatrix();
+          this.group.remove(face);
+          return face.geometry.applyMatrix4(face.matrix);
+        }),
+      );
+      const mesh = new T.Mesh(merged, faces[0].material);
+      mesh.receiveShadow = true;
+      this.group.add(mesh);
+    }
+  }
   finish() {
     this.batches.forEach((geos, finish) => {
       const mesh = new T.Mesh(mergeGeometries(geos), this.palette[finish]);

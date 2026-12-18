@@ -11,6 +11,7 @@
     "preview": "vite preview",
     "test": "node --test tests/*.test.mjs",
     "review": "node tests/review.mjs",
+    "endurance": "node tests/endurance.mjs",
     "baseline": "node tests/baseline.mjs"
   },
   "dependencies": {
