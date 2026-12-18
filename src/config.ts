@@ -1,4 +1,48 @@
 export type Point = [number, number, number];
+export type Variant = "Original" | "Orange" | "Mint" | "Raspberry";
+export interface ProductDefinition {
+  id: string;
+  sku: string;
+  variant: Variant;
+  size: Point;
+  artwork: string;
+  barcode: string;
+  batch: string;
+  bestBefore: string;
+  label: [number, number];
+  features: readonly string[];
+}
+function definitions(size: Point) {
+  const specs: ProductDefinition[] = [];
+  for (const [variant, ink] of [
+    ["Original", "#15294b"],
+    ["Orange", "#b94b19"],
+    ["Mint", "#14675f"],
+    ["Raspberry", "#912049"],
+  ] as const) {
+    const n = specs.length + 1;
+    specs.push({
+      id: "OV-WAFER-" + n,
+      sku: "SKU-00" + n,
+      variant,
+      size,
+      artwork: ink,
+      barcode: "2900" + n,
+      batch: "OV 2681 " + n + "A",
+      bestBefore: "28 AUG 2027",
+      label: [0.857, 0.195],
+      features: [
+        "brand",
+        "variant",
+        "barcode",
+        "batch",
+        "label",
+        "intact folds",
+      ],
+    });
+  }
+  return specs;
+}
 export interface Dimensions {
   length: number;
   beltWidth: number;
@@ -16,7 +60,15 @@ export interface Dimensions {
   speedLimit: number;
   speed: number;
   stepSeconds: number;
-  productSizes: [Point, Point, Point];
+  pack: Point;
+  sku: Variant;
+  visionFraction: number;
+  rejectFraction: number;
+  triggerFraction: number;
+  encoderPPR: number;
+  cameraHeight: number;
+  verticalFov: number;
+  cylinderSeconds: [number, number];
   maxProducts: number;
   spacing: number;
   feedSeconds: number;
@@ -45,17 +97,21 @@ export const dimensions: Dimensions = {
   speedLimit: 0.54,
   speed: 0.36,
   stepSeconds: 0.01,
-  productSizes: [
-    [0.45, 0.305, 0.35],
-    [0.52, 0.37, 0.39],
-    [0.395, 0.27, 0.32],
-  ],
-  maxProducts: 5,
+  pack: [0.18, 0.045, 0.11],
+  sku: "Original",
+  maxProducts: 8,
   spacing: 0.18,
-  feedSeconds: 2.75,
-  sensorFractions: [-0.47, 0.64],
-  beamHeight: 0.138,
-  beamRadius: 0.004,
+  feedSeconds: 1.55,
+  sensorFractions: [0.1, 0.9],
+  triggerFraction: 0.25,
+  visionFraction: 0.32,
+  rejectFraction: 0.68,
+  encoderPPR: 1024,
+  cameraHeight: 0.325,
+  verticalFov: 33,
+  cylinderSeconds: [0.55, 0.45],
+  beamHeight: 0.03,
+  beamRadius: 0.003,
   beltThickness: 0.004,
   rail: 0.045,
   footHeight: 0.104,
@@ -91,23 +147,101 @@ export function layout(d: Dimensions) {
     surface -
     2 * (tailRadius + ((radius - tailRadius) * (x - tailX)) / (end - tailX));
   const stations = [-1, 0, 1].map((i) => i * (end - 0.27));
-  const sensors = d.sensorFractions.map((i) => i * end);
+  const at = (fraction: number) => tailX + (end - tailX) * fraction;
+  const sensors = d.sensorFractions.map(at);
+  const trigger = at(d.triggerFraction);
+  const inspection = at(d.visionFraction),
+    reject = at(d.rejectFraction);
+  const [lengthX, height, widthZ] = d.pack;
+  const guide = widthZ / 2 + 0.007,
+    opening = lengthX + 0.112;
+  const chute = {
+    start: beltWidth / 2 + 0.002,
+    lip: side + rail / 2 + 0.02,
+    run: 0.456,
+    drop: 0.35,
+    width: lengthX + 0.064,
+  };
+  const binZ = chute.lip + chute.run + 0.046;
+  const home = -guide - 0.014,
+    extended = chute.lip + 0.025;
+  const bodyZ = -side - 0.068,
+    stroke = extended - home;
+  const cy = {
+    post: 0.202,
+    home,
+    extended,
+    stroke,
+    plate: [lengthX - 0.028, height - 0.009, 0.009] as Point,
+    axisY: surface + 0.09,
+    rear: bodyZ - stroke - 0.22,
+    bodyZ,
+    extendSeconds: d.cylinderSeconds[0],
+    retractSeconds: d.cylinderSeconds[1],
+  };
+  const fovHeight =
+    2 * (d.cameraHeight - height) * Math.tan((d.verticalFov * Math.PI) / 360);
+  const vision = {
+    x: inspection,
+    y: surface + d.cameraHeight,
+    axis: [0, -1, 0] as Point,
+    aspect: 1.5,
+    fovHeight,
+    fovWidth: 1.5 * fovHeight,
+    barZ: widthZ / 2 + 0.094,
+    barY: surface + 0.172,
+  };
+  const circumference = Math.PI * d.returnDiameter;
+  const encoder = {
+    circumference,
+    direction: 1,
+    ppr: d.encoderPPR,
+    metresPerPulse: circumference / d.encoderPPR,
+  };
+  const stoppingDistance = (v: number) =>
+    (v * v * d.decelerationSeconds) / (2 * maxSpeed);
+  const skus = definitions(d.pack);
   const beams = sensors.map((x) => ({
     x,
     y: surface + d.beamHeight,
     halfSpan: side + rail / 2 - 0.024,
     radius: d.beamRadius,
   }));
-  const parcels: { center: Point; size: Point }[] = d.productSizes.map(
-    ([w, h, b], i) => ({
-      center: [
-        [sensors[0], 0.065 * end, sensors[1] - 0.305][i],
-        surface + h / 2,
-        0,
-      ],
-      size: [w, h, b],
-    }),
-  );
+  const parcels: { center: Point; size: Point }[] = [
+    sensors[0],
+    inspection,
+    at(0.43),
+    at(0.55),
+    reject,
+    sensors[1] - 0.18,
+  ].map((x) => ({ center: [x, surface + height / 2, 0], size: d.pack }));
+  const slopeAngle = Math.atan2(chute.drop, chute.run);
+  const chuteSensorZ =
+    chute.lip + chute.run * 0.6 + 0.026 * Math.sin(slopeAngle);
+  const paths = [
+    ...beams.map((b) => ({
+      x: b.x,
+      y: b.y,
+      z: 0,
+      half: b.halfSpan,
+      axis: "z",
+    })),
+    {
+      x: trigger,
+      y: surface + d.beamHeight,
+      z: 0,
+      half: beams[0].halfSpan,
+      axis: "z",
+    },
+    {
+      x: reject,
+      y: surface - 0.003 - chute.drop * 0.6 + 0.026 * Math.cos(slopeAngle),
+      z: chuteSensorZ,
+      half: chute.width / 2,
+      axis: "x",
+    },
+    { x: reject, y: 0.375, z: binZ + 0.095, half: 0.207, axis: "x" },
+  ];
   const drive: Point = [end, axis, side + rail / 2 + 0.047];
   const enclosure: Point = [-length / 2 - 0.11, 0, side + 0.82];
   return {
@@ -133,6 +267,19 @@ export function layout(d: Dimensions) {
     stations,
     sensors,
     parcels,
+    productSizes: [d.pack],
+    skus,
+    trigger,
+    vision,
+    reject,
+    opening,
+    guide,
+    chute,
+    cy,
+    binZ,
+    paths,
+    encoder,
+    stoppingDistance,
     drive,
     enclosure,
   };

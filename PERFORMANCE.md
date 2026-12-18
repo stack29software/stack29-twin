@@ -1,5 +1,7 @@
 # Performance review · Phase 1C
 
+All browser results below predate the inspection retrofit. The revised cell uses instanced packs, one active artwork map, batched guard panels and a single non-shadowing inspection light. The inspection view reuses the main renderer. Browser measurements for this revision are pending.
+
 Windows, headless Chrome 159.0.8154.59 with hardware WebGL 2 via ANGLE, Intel Arc 140V and Direct3D 11. The fixed Medium preset used 1440 × 900 CSS pixels, DPR 1 and a 1440 × 900 drawing buffer. These runs include the live cabinet screen with the expanded dialog closed. Phone checks emulated viewports and touch on this desktop. Physical mobile and software rasteriser results are unverified.
 
 ## Phase 1C results

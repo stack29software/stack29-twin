@@ -20,6 +20,21 @@ for (const variant of [
         assert.ok(Math.abs(center[1] - size[1] / 2 - d.surface) < 1e-8);
         assert.ok(size[2] < d.beltWidth);
       }
+      const [length, height, width] = d.pack;
+      const { cy, vision, chute } = d;
+      assert.ok(vision.fovWidth > length && vision.fovHeight > width);
+      assert.ok(d.guide > width / 2 && d.beamHeight + d.beamRadius < height);
+      assert.ok(
+        d.trigger < vision.x &&
+          d.reject - vision.x > d.stoppingDistance(d.maxSpeed),
+      );
+      assert.ok(
+        d.opening > length && chute.width > length && length > cy.plate[0],
+      );
+      assert.ok(cy.home < -d.guide && cy.home + cy.stroke > chute.lip);
+      assert.ok(
+        d.paths[3].z > chute.lip && d.paths[3].z < chute.lip + chute.run,
+      );
       assert.equal(d.parcels[0].center[0], d.sensors[0]);
       assert.ok(
         d.parcels.every(

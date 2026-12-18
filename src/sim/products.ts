@@ -20,7 +20,7 @@ export class Feeder {
   constructor(d: Layout) {
     this.d = d;
     // Ordered downstream to upstream. Original PK identifiers follow the model.
-    for (const [kind, p] of d.parcels.entries()) this.add(kind, p.center[0], 0);
+    for (const p of d.parcels) this.add(0, p.center[0], 0);
     this.products.reverse();
     this.advance(0);
   }
@@ -57,7 +57,7 @@ export class Feeder {
     if (this.products.length) this.products[0].gap = null;
   }
   feed(time: number, travel: number, speed: number, manual = false) {
-    const { tailX, maxProducts, feedSeconds, spacing, productSizes } = this.d;
+    const { tailX, maxProducts, feedSeconds, spacing } = this.d;
     if (
       !manual &&
       (!this.automatic ||
@@ -66,7 +66,7 @@ export class Feeder {
     )
       return false;
     if (this.products.length >= maxProducts) return false;
-    const kind = this.serial % productSizes.length;
+    const kind = 0;
     const last = this.products.at(-1);
     const gap = last
       ? last.x - tailX - this.half(last.kind) - this.half(kind)

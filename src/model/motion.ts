@@ -1,5 +1,6 @@
 import * as T from "three";
-import { machine as d } from "../config";
+import { packages } from "./pack";
+import { machine as d, type Variant } from "../config";
 import type { Simulation } from "../sim/engine";
 import {
   Parts,
@@ -155,7 +156,10 @@ function rollers(m: Palette, root: T.Group) {
     );
   }
   const rotor = fan.finish();
-  motor.add(output, rotor);
+  const gear = new T.Group();
+  gear.name = "GB-01";
+  gear.add(output);
+  motor.add(gear, rotor);
   return { drums, idlers, output, rotor };
 }
 
@@ -165,7 +169,7 @@ function eye(root: T.Group, i: number) {
     new T.SphereGeometry(0.0065, 12, 8),
     new T.MeshStandardMaterial({ color: 0x593e15, emissive: 0xff9b17 }),
   );
-  led.position.set(0, d.beams[i].y - d.axis, 0.06);
+  led.position.set(0, d.paths[i].y - d.axis, 0.06);
   mount.add(led);
   return led.material;
 }
@@ -179,13 +183,14 @@ function guides() {
     depthTest: false,
     depthWrite: false,
   });
-  for (const b of d.beams) {
+  for (const b of d.paths) {
     const path = new T.Mesh(
-      new T.CylinderGeometry(b.radius, b.radius, b.halfSpan * 2, 12),
+      new T.CylinderGeometry(d.beamRadius, d.beamRadius, b.half * 2, 8),
       material,
     );
-    path.rotation.x = halfPi;
-    path.position.set(b.x, b.y, 0);
+    if (b.axis === "z") path.rotation.x = halfPi;
+    else path.rotation.z = halfPi;
+    path.position.set(b.x, b.y, b.z);
     path.renderOrder = 10;
     group.add(path);
   }
@@ -219,7 +224,7 @@ function cartonPool(root: T.Group) {
       "varying float worldX;\n" +
       shader.vertexShader.replace(
         "#include <begin_vertex>",
-        "#include <begin_vertex>\nworldX=(modelMatrix*vec4(position,1.)).x;",
+        "#include <begin_vertex>\nworldX=(modelMatrix*instanceMatrix*vec4(position,1.)).x;",
       );
     shader.fragmentShader =
       "varying float worldX;\n" +
@@ -232,29 +237,37 @@ function cartonPool(root: T.Group) {
           ") discard;",
       );
   };
-  return d.parcels.map(({ size: [w, h, b] }, i) => {
-    const group = root.getObjectByName("PK-0" + (i + 1)) as T.Group;
-    const pad = new T.Mesh(
-      new T.PlaneGeometry((w * 256) / 188, (b * 256) / 188),
-      shadow,
+  const [w, h, b] = d.pack;
+  const { group, boxes, fold, select } = packages();
+  const pad = new T.InstancedMesh(
+    new T.PlaneGeometry((w * 256) / 188, (b * 256) / 188).rotateX(-halfPi),
+    shadow,
+    d.maxProducts,
+  );
+  pad.frustumCulled = false;
+  group.add(pad);
+  root.add(group);
+  const matrix = new T.Matrix4();
+  const meshes = [boxes, fold, pad];
+  for (const mesh of meshes) mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  function place(i: number, x: number) {
+    boxes.setMatrixAt(i, matrix.makeTranslation(x, d.surface + h / 2, 0));
+    pad.setMatrixAt(i, matrix.makeTranslation(x, d.surface + 0.00035, 0));
+    fold.setMatrixAt(
+      i * 2,
+      matrix.makeTranslation(x - w / 2, d.surface + h * 0.8, 0),
     );
-    pad.rotation.x = -halfPi;
-    pad.position.y = -h / 2 + 0.00035;
-    group.add(pad);
-    const pool = [group];
-    for (
-      let n = 1;
-      n < 1 + Math.ceil((d.maxProducts - 1) / d.parcels.length);
-      n++
-    ) {
-      const copy = group.clone();
-      copy.name = group.name + "-pool-" + n;
-      copy.visible = false;
-      root.add(copy);
-      pool.push(copy);
-    }
-    return pool;
-  });
+    fold.setMatrixAt(
+      i * 2 + 1,
+      matrix.makeTranslation(x + w / 2, d.surface + h * 0.8, 0),
+    );
+  }
+  function finish(count: number) {
+    boxes.count = pad.count = count;
+    fold.count = 2 * count;
+    for (const mesh of meshes) mesh.instanceMatrix.needsUpdate = true;
+  }
+  return { place, finish, select };
 }
 
 export function motion(root: T.Group, m: Palette) {
@@ -273,8 +286,16 @@ export function motion(root: T.Group, m: Palette) {
   const debug = guides();
   root.add(debug);
   const pool = cartonPool(root);
-  const used = pool.map(() => 0);
-  function update(sim: Simulation, showBeams: boolean) {
+  eye(root, 2).emissiveIntensity = 0;
+  const coupling = root.getObjectByName("ENC-01-coupling")!;
+  const slide = root.getObjectByName("CY-01-slide")!;
+  function update(
+    sim: Simulation,
+    showBeams: boolean,
+    variant: Variant,
+    extended: boolean,
+    sample: boolean,
+  ) {
     const s = sim.state,
       t = sim.displayTravel;
     skin.material.map!.offset.x = -((t * skin.material.map!.repeat.x) % 1);
@@ -288,23 +309,27 @@ export function motion(root: T.Group, m: Palette) {
     for (let i = 0; i < leds.length; i++)
       leds[i].emissiveIntensity = s.sensors[i].detected ? 1.4 : 0;
     debug.visible = showBeams;
-    used.fill(0);
+    coupling.rotation.z = drums[0].rotation.z;
+    slide.position.z = extended ? d.cy.extended : d.cy.home;
+    pool.select(variant);
+    // A static artwork sample or an empty stroke envelope only affects rendering.
+    let count = 0;
     for (let i = 0; i < d.maxProducts; i++) {
+      const wire = debug.children[i + d.paths.length];
       const p = s.products[i];
-      const wire = debug.children[i + 2];
-      wire.visible = !!p;
-      if (!p) continue;
-      const group = pool[p.kind][used[p.kind]++];
-      group.visible = true;
-      group.userData.productId = p.id;
-      group.position.x = Math.max(d.tailX, p.offset + t);
+      wire.visible = false;
+      if (sample ? i !== 0 : !p) continue;
+      const x = sample ? 0 : Math.max(d.tailX, p.offset + t);
+      if (extended && Math.abs(x - d.reject) < (d.opening + d.pack[0]) / 2)
+        continue;
+      pool.place(count++, x);
       if (showBeams) {
-        wire.position.copy(group.position);
-        wire.scale.set(...d.productSizes[p.kind]);
+        wire.visible = true;
+        wire.position.set(x, d.surface + d.pack[1] / 2, 0);
+        wire.scale.set(...d.pack);
       }
     }
-    for (let i = 0; i < pool.length; i++)
-      for (let j = used[i]; j < pool[i].length; j++) pool[i][j].visible = false;
+    pool.finish(count);
   }
   return { update, debug };
 }

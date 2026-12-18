@@ -55,8 +55,8 @@ class WebGLBoundary extends Component<
           <h2>3D view unavailable</h2>
           <p>
             Enable hardware acceleration or open this page in a WebGL 2 browser.
-            The preview includes three cartons, two photoelectric sensors, a
-            geared drive and a freestanding control cabinet.
+            The inspection cell includes a conveyor, vision gantry, pneumatic
+            pusher and control cabinet.
           </p>
           <button onClick={() => location.reload()}>Retry 3D view</button>
         </section>
@@ -102,6 +102,8 @@ export function DigitalTwin() {
   const wasExploring = useRef(false);
   function open() {
     if (hmi !== "closed" || !nav.current) return;
+    runtime.clearPreview();
+    runtime.refresh();
     wasExploring.current = exploring;
     setPanel(null);
     setHmi("travel");
@@ -279,7 +281,7 @@ export function DigitalTwin() {
             <div className="eyebrow">
               <b>CV-01</b> Local simulation
             </div>
-            <h1>Belt conveyor</h1>
+            <h1>Inspection cell</h1>
             <div className="dimensions">
               {mm(dimensions.length)} length <i />
               {mm(dimensions.beltWidth)} belt <i />

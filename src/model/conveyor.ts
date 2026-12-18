@@ -12,7 +12,7 @@ import {
 } from "./parts";
 
 const signs = [-1, 1];
-function extrusion(p: Parts, center: Point, size: Point, axis: number) {
+export function extrusion(p: Parts, center: Point, size: Point, axis: number) {
   // Recessed dark core with four corner lands leaving open 8 mm slots.
   const a = (axis + 1) % 3,
     b = (axis + 2) % 3;
@@ -42,38 +42,13 @@ function frame(p: Parts, d: Layout) {
     end,
     footHeight: f,
     surface: y,
-    beltWidth: w,
   } = d;
   const outer = side + r / 2;
   for (const s of signs) {
     const z = s * side;
     for (const i of signs)
       extrusion(p, [0, axis + i * 0.0225, z], [end * 2 - 0.282, 0.045, r], 0);
-    // Low UHMW edge guide on stand-offs above the extrusion.
-    p.box(
-      [0, y + 0.044, s * (w / 2 + 0.004)],
-      [2 * end - 0.24, 0.038, 0.018],
-      slot,
-      "rubber",
-      0.004,
-    );
-    p.box(
-      [0, y + 0.044, s * (w / 2 + 0.017)],
-      [2 * end - 0.245, 0.031, 0.008],
-      aluminium,
-      "alloy",
-      0.002,
-    );
     for (const x of stations) {
-      p.box(
-        [x, (y + 0.061 + d.frameTop) / 2, z],
-        [0.03, y + 0.061 - d.frameTop, 0.012],
-        steel,
-        "alloy",
-        0.002,
-      );
-      p.box([x, y + 0.044, s * (side - 0.0115)], [0.031, 0.03, 0.011], steel);
-      p.hex([x, y + 0.044, s * (side + 0.009)], 0.007);
       extrusion(p, [x, (base + f) / 2, z], [r, base - f, r], 1);
       p.box(
         [x, f - 0.008, z],
@@ -193,6 +168,74 @@ function frame(p: Parts, d: Layout) {
 export function conveyor(d: Layout, m: Palette) {
   const p = new Parts("CV-01", [0, 0, 0], m, { drive: d.drive });
   frame(p, d);
+  // Low wear strips leave the photoeye axes clear. Each support slides on a cross rod.
+  const left = d.reject - d.opening / 2,
+    right = d.reject + d.opening / 2;
+  for (const s of signs) {
+    const z = s * (d.guide + 0.005);
+    for (const [a, b] of [
+      [d.tailX + 0.114, left],
+      [right, d.end - 0.114],
+    ]) {
+      p.box(
+        [(a + b) / 2, d.surface + 0.011, z],
+        [b - a, 0.014, 0.01],
+        0x425360,
+        "rubber",
+        0.002,
+      );
+      p.box(
+        [(a + b) / 2, d.surface + 0.012, z + s * 0.008],
+        [b - a - 0.005, 0.013, 0.006],
+        aluminium,
+        "alloy",
+        0.001,
+      );
+    }
+    for (const x of [
+      d.tailX + 0.186,
+      d.trigger - 0.19,
+      d.vision.x + 0.336,
+      left - 0.106,
+      right + 0.106,
+      d.end - 0.189,
+    ]) {
+      p.box(
+        [x, d.frameTop + 0.037, s * d.side],
+        [0.032, 0.074, 0.035],
+        steel,
+        "alloy",
+        0.003,
+      );
+      p.box(
+        [x, d.surface + 0.029, s * d.side],
+        [0.045, 0.031, 0.047],
+        slot,
+        "paint",
+        0.004,
+      );
+      p.cylinder(
+        [x, d.surface + 0.029, (s * (d.side + d.guide + 0.051)) / 2],
+        0.006,
+        d.side - d.guide + 0.021,
+        aluminium,
+        front,
+        "alloy",
+        12,
+      );
+      p.cylinder(
+        [x, d.surface + 0.05, s * d.side],
+        0.013,
+        0.013,
+        rubber,
+        undefined,
+        "rubber",
+        10,
+      );
+      p.box([x, d.surface + 0.022, z + s * 0.016], [0.025, 0.029, 0.01], steel);
+      p.hex([x, d.surface + 0.012, z + s * 0.024], 0.005);
+    }
+  }
 
   const plate = texture(512, 112, (c) => {
     c.fillStyle = "#212831";
@@ -203,17 +246,17 @@ export function conveyor(d: Layout, m: Palette) {
     c.font = "bold 70px Arial";
     c.fillText("CV–01   →", 55, 80);
   });
-  p.decal([-0.44, d.axis, d.side + d.rail / 2 + 0.001], 0.29, 0.063, plate);
+  p.decal([-0.184, d.axis, d.side + d.rail / 2 + 0.001], 0.29, 0.063, plate);
   return p.finish();
 }
 
 export function photoEye(d: Layout, m: Palette, index: number) {
   const z = d.side + d.rail / 2,
-    x = d.sensors[index],
-    h = d.beams[index].y - d.axis;
+    x = d.paths[index].x,
+    h = d.paths[index].y - d.axis;
   const p = new Parts("PE-0" + (index + 1), [x, d.axis, z], m, {
-    beam: [0, h, d.beams[index].halfSpan - z],
-    reflector: [0, h, -d.beams[index].halfSpan - z],
+    beam: [0, h, d.paths[index].half - z],
+    reflector: [0, h, -d.paths[index].half - z],
   });
   for (const s of signs) {
     const rear = s === -1;
@@ -255,8 +298,8 @@ export function photoEye(d: Layout, m: Palette, index: number) {
       p.hose(
         [
           [0, h - 0.087, 0.037],
-          [0.009, 0.079, 0.049],
-          [0.029, 0.001, 0.048],
+          [0.01, -0.015, 0.047],
+          [0.029, -0.044, 0.048],
           [0.035, -0.094, 0.026],
           [0.035, d.trayY - d.axis, -0.03],
           [0.035, d.trayY - d.axis, d.trayZ - z + 0.035],
@@ -281,7 +324,7 @@ export function photoEye(d: Layout, m: Palette, index: number) {
         front,
       );
       p.box(
-        [0.029, 0.008, 0.027],
+        [0.029, -0.04, 0.027],
         [0.021, 0.017, 0.055],
         rubber,
         "rubber",

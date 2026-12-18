@@ -135,7 +135,10 @@ try {
   assert.ok(moving.mechanical.speed > 0 && moving.outputs.StackLight_Amber);
   await dev.getByLabel("Simulation speed").selectOption("0.25");
   await button("Reset simulation").click();
-  assert.equal((await read()).introduced, 3);
+  assert.equal(
+    (await read()).introduced,
+    await dev.evaluate(() => window.twinReview.sim.config.parcels.length),
+  );
   await dev.close();
   console.log("diagnostics controls, stop, idle, start and reset OK");
   const fallback = await browser.newPage();

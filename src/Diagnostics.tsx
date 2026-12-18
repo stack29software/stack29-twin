@@ -1,5 +1,5 @@
 import { useEffect, useReducer, useState, type ReactNode } from "react";
-import type { Runtime } from "./runtime";
+import { views, type View, type Runtime } from "./runtime";
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -42,6 +42,58 @@ export function Diagnostics({
         <span>{s.mode}</span>
       </div>
       <section>
+        <h2>Cell preview</h2>
+        <label>
+          View
+          <select
+            value={runtime.view}
+            onChange={(e) =>
+              run(() => runtime.preset?.(e.target.value as View))
+            }
+          >
+            {views.map((v) => (
+              <option key={v}>{v}</option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Pack
+          <select
+            value={runtime.variant}
+            onChange={(e) =>
+              run(
+                () =>
+                  (runtime.variant = d.skus[e.target.selectedIndex].variant),
+              )
+            }
+          >
+            {d.skus.map((p) => (
+              <option key={p.sku} value={p.variant}>
+                {p.sku} · {p.variant}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          CY-01
+          <select
+            value={runtime.extended ? "Extended" : "Retracted"}
+            onChange={(e) =>
+              run(() => {
+                runtime.extended = e.target.value === "Extended";
+                if (runtime.extended) sim.pause();
+              })
+            }
+          >
+            <option>Retracted</option>
+            <option>Extended</option>
+          </select>
+        </label>
+        {(runtime.extended || runtime.sample) && (
+          <small>Static preview · Resume to restore live products</small>
+        )}
+      </section>
+      <section>
         <h2>Machine commands</h2>
         <div className="diagButtons">
           <button onClick={() => run(() => sim.command("start"))}>Start</button>
@@ -79,12 +131,25 @@ export function Diagnostics({
         <div className="diagButtons">
           <button
             onClick={() =>
-              run(() => (sim.status === "Paused" ? sim.resume() : sim.pause()))
+              run(() =>
+                sim.status === "Paused"
+                  ? (runtime.clearPreview(), sim.resume())
+                  : sim.pause(),
+              )
             }
           >
             {sim.status === "Paused" ? "Resume" : "Pause"}
           </button>
-          <button onClick={() => run(() => sim.step())}>Step</button>
+          <button
+            onClick={() =>
+              run(() => {
+                runtime.clearPreview();
+                sim.step();
+              })
+            }
+          >
+            Step
+          </button>
           <select
             aria-label="Simulation speed"
             value={sim.multiplier}

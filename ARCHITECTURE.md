@@ -10,8 +10,8 @@ The Vite entry in `src/main.tsx` mounts the React component in `src/DigitalTwin.
 
 - `src/config.ts` derives mounting coordinates from one design configuration. Change these before constructing the scene.
 - `src/model/parts.ts` builds local geometry, projects surface grain in metres, merges static geometry by finish within an assembly and instances hex heads. Material instances and generated maps are shared. Small lettering and hazard markings use local canvas maps.
-- `src/model/conveyor.ts` builds the frame, guided belt, roller wraps, glands and photoeye pairs. `src/model/equipment.ts` builds the drive, cabinet and cartons.
-- `src/model/studio.ts` builds the installation, environment and floor. Floor occlusion remains static. `src/model/motion.ts` unwraps a continuous belt, rotates shaft and roller groups about their local axes, updates pooled carton transforms and clips moving contact pads to the carrying run. Dynamic shadows refresh with travel. Stationary views retain the cached map.
+- `src/model/conveyor.ts` builds the frame, guided belt, roller wraps, glands and photoeye pairs. `src/model/equipment.ts` builds the drive and cabinet. `src/model/cell.ts` adds the inspection and rejection equipment. `src/model/pack.ts` composes one shared artwork atlas for the active SKU and disposes it on replacement.
+- `src/model/studio.ts` builds the installation, environment and floor. Floor occlusion remains static. `src/model/motion.ts` unwraps a continuous belt, rotates shaft and roller groups about their local axes, updates instanced pack transforms and clips moving contact pads to the carrying run. Dynamic shadows refresh with travel. Stationary views retain the cached map.
 - The model is memoised across UI updates. The scene releases generated maps, meshes and materials on unmount. Quality changes refresh the shadow map without rebuilding the equipment.
 
 The tests cover dimensions and fit in Node. Chrome tests exercise user gestures, compare rendered pixels, check reset and quality, simulate WebGL failure and sample draw cadence. See PERFORMANCE.md for interpretation.
@@ -33,3 +33,7 @@ The engine in `src/sim/engine.ts` is synchronous TypeScript. Its accumulator con
 `src/OperatorPanel.tsx` presents a single responsive React interface. It refreshes copied readings every 150 ms and requests locally updated values immediately on edits. Navigation affects only panel state. The only plant command route is the typed `OperatorPort` in `src/sim/operator.ts`. Demo reset, reduced-motion playback and development tools are separate from operator commands.
 
 For a future external controller, put communication behind the port and replace the local scan implementation at the process-image boundary. Map the logical signals in [IO.md](IO.md), preserve scan order and units, and supply accepted setpoints, edge counts and alarm acknowledgement state from the controller. Define command identifiers, timeout behaviour and stale-data handling in that later integration. No gateway or external transport runs here.
+
+## Inspection boundary
+
+The developer inspection view uses the primary camera at CAM-01. Preview transforms stay outside simulation state. Future providers will deliver associated inspection results, initially simulated and later derived solely from rendered images in a separate container. The PLC will receive defined results, encoder feedback and sensor events. Product coordinates and hidden defect state remain private. Missing or failed inspections must remain distinguishable from a pass.

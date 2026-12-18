@@ -1,6 +1,6 @@
 import { PanelFace, panelCenter, outward } from "./PanelFace";
-import { Vector3, Quaternion } from "three";
-import type { Runtime } from "./runtime";
+import { Vector3, Quaternion, Matrix4 } from "three";
+import type { Runtime, View } from "./runtime";
 import {
   useEffect,
   useImperativeHandle,
@@ -20,7 +20,7 @@ import {
   environment,
   floorMap,
 } from "./model/studio";
-import { presets, type Quality } from "./config";
+import { machine as d, presets, type Quality } from "./config";
 
 export interface Navigation {
   inspect: (show: () => void) => void;
@@ -103,7 +103,13 @@ export function Scene({
   useLayoutEffect(
     () =>
       runtime.connect(() => {
-        model.update(runtime.sim, runtime.beams);
+        model.update(
+          runtime.sim,
+          runtime.beams,
+          runtime.variant,
+          runtime.extended,
+          runtime.sample,
+        );
         sun.current.shadow.needsUpdate = true;
         invalidate();
       }),
@@ -117,6 +123,7 @@ export function Scene({
   const frame = useRef(0);
   useEffect(() => () => cancelAnimationFrame(frame.current), []);
   function fly(position: Vector3, rotation: Quaternion, done: () => void) {
+    cancelAnimationFrame(frame.current);
     const from = camera.position.clone(),
       startRotation = camera.quaternion.clone();
     const start = performance.now();
@@ -136,8 +143,26 @@ export function Scene({
     }
     animate(start);
   }
+  const normalFov = useRef(camera.fov);
+  function projection(view: View) {
+    const optical = view === "Inspection camera";
+    camera.fov = optical
+      ? (360 / Math.PI) *
+        Math.atan(
+          Math.tan((d.verticalFov * Math.PI) / 360) *
+            Math.max(1, d.vision.aspect / camera.aspect),
+        )
+      : normalFov.current;
+    camera.updateProjectionMatrix();
+  }
   function reset() {
     if (saved.current) return;
+    cancelAnimationFrame(frame.current);
+    const sample = runtime.sample;
+    runtime.view = "Overview";
+    if (sample) runtime.refresh();
+    projection(runtime.view);
+    controls.current.enabled = true;
     exploring(false);
     const c = controls.current;
     const fit = home(camera, boxes, width, height);
@@ -147,7 +172,73 @@ export function Scene({
     c.update();
     invalidate();
   }
-  useLayoutEffect(reset, [width, height, boxes, camera]);
+  function preset(name: View) {
+    if (saved.current) return;
+    if (name === "Overview") {
+      reset();
+      return;
+    }
+    const c = controls.current;
+    c.enabled = false;
+    exploring(true);
+    runtime.view = name;
+    projection(name);
+    const position = new Vector3(),
+      target = new Vector3(),
+      rotation = new Quaternion();
+    const y = d.surface,
+      k = Math.max(1, 1.34 / camera.aspect);
+    if (name === "Inspection camera") {
+      const lens = model.root.getObjectByName("CAM-01-optical-axis")!;
+      lens.getWorldPosition(position);
+      lens.getWorldQuaternion(rotation);
+      target
+        .copy(position)
+        .addScaledVector(new Vector3(...d.vision.axis), d.cameraHeight);
+    } else {
+      switch (name) {
+        case "Vision station":
+          target.set(d.vision.x + 0.05, y + 0.21, 0);
+          position.set(-0.69, 0.48, 1.16);
+          break;
+        case "Pneumatic pusher":
+          target.set(d.reject + 0.09, y + 0.07, -0.34);
+          position.set(0.84, 1.41, 0.46);
+          break;
+        case "Reject chute":
+          target.set(d.reject, y - 0.42, d.binZ - 0.23);
+          position.set(0.84, 0.89, 1.42);
+          break;
+        case "Encoder":
+          target.set(d.tailX, d.axis, d.side + 0.13);
+          position.set(0.26, 0.18, 0.32);
+          break;
+        case "Packaging":
+          runtime.sim.pause();
+          target.set(0, y + d.pack[1] / 2, 0);
+          position.set(0.042, 0.329, 0.221);
+          break;
+      }
+      position.multiplyScalar(k).add(target);
+      rotation.setFromRotationMatrix(
+        new Matrix4().lookAt(position, target, camera.up),
+      );
+    }
+    fly(position, rotation, () => {
+      c.target.copy(target);
+      c.enabled = name !== "Inspection camera";
+      if (c.enabled) c.update();
+      invalidate();
+    });
+  }
+  useLayoutEffect(() => {
+    runtime.preset = preset;
+    if (runtime.view === "Overview") reset();
+    else if (!saved.current) projection(runtime.view);
+    return () => {
+      runtime.preset = undefined;
+    };
+  }, [width, height, boxes, camera, runtime]);
   useImperativeHandle(nav, () => ({
     inspect(show) {
       const c = controls.current;
@@ -158,6 +249,7 @@ export function Scene({
         rotation: camera.quaternion.clone(),
       };
       c.enabled = false;
+      projection("Overview");
       const dist = Math.max(0.55, 0.8 / camera.aspect);
       fly(
         panelCenter.clone().addScaledVector(outward, dist),
@@ -175,13 +267,16 @@ export function Scene({
         const c = controls.current;
         c.target.copy(original.target);
         saved.current = null;
-        c.enabled = true;
-        c.update();
+        projection(runtime.view);
+        c.enabled = runtime.view !== "Inspection camera";
+        if (c.enabled) c.update();
+        invalidate();
         done();
       });
     },
     reset,
     zoom(factor) {
+      if (!controls.current.enabled) return;
       exploring(true);
       const c = controls.current;
       camera.position.sub(c.target).multiplyScalar(factor).add(c.target);
@@ -205,6 +300,15 @@ export function Scene({
     <>
       <color attach="background" args={["#f5f6f7"]} />
       <primitive object={env} attach="environment" />
+      <spotLight
+        position={[d.vision.x, d.vision.y, 0]}
+        target={model.lightTarget}
+        distance={0.58}
+        angle={0.54}
+        penumbra={0.52}
+        intensity={0.147}
+        color="#fff7e9"
+      />
       <hemisphereLight args={["#fffefe", "#d1def0", 1.16]} />
       <directionalLight
         position={[3, 4, -4]}
@@ -241,7 +345,7 @@ export function Scene({
         ref={controls}
         onStart={() => exploring(true)}
         enableDamping={false}
-        minDistance={0.53}
+        minDistance={0.17}
         minPolarAngle={0.09}
         maxPolarAngle={Math.PI / 2 + 0.24}
         rotateSpeed={0.68}

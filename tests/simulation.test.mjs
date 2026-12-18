@@ -87,20 +87,20 @@ test("only signals and operator requests cross the controller boundary", () => {
 test("stopped auto feeder, one manual insertion, restart without backlog", () => {
   const sim = new Simulation(config({ speed: 0 }));
   advance(sim, 100);
-  assert.equal(sim.state.introduced, 3);
+  assert.equal(sim.state.introduced, machine.parcels.length);
   assert.equal(sim.introduce(), true);
   assert.equal(sim.introduce(), false);
   advance(sim, 60);
   sim.setSpeed(0.4);
   sim.command("start");
   advance(sim, 0.5);
-  assert.equal(sim.state.introduced, 4);
+  assert.equal(sim.state.introduced, machine.parcels.length + 1);
   advance(sim, 2);
-  assert.equal(sim.state.introduced, 5);
+  assert.equal(sim.state.introduced, machine.parcels.length + 2);
   sim.automatic = false;
   advance(sim, 12);
   assert.equal(sim.state.active, 0);
-  assert.equal(sim.state.discharged, 5);
+  assert.equal(sim.state.discharged, machine.parcels.length + 2);
 });
 test("occupied startup, no repeated or phantom edges after reset", () => {
   const sim = new Simulation(config({ speed: 0 }));
@@ -112,8 +112,13 @@ test("occupied startup, no repeated or phantom edges after reset", () => {
   near(eye.duration, 6);
   assert.equal(eye.count, 0);
   sim.setSpeed(0.3);
-  advance(sim, 2);
+  advance(sim, 1.2);
   assert.equal(eye.detected, false);
+  assert.equal(eye.count, 0);
+  // After the long stop the feeder releases a new pack as soon as the belt moves.
+  advance(sim, 0.8);
+  assert.equal(eye.detected, true);
+  assert.equal(eye.count, 1);
 });
 test("edges through deceleration and restart, stationary inside PE02", () => {
   const sim = new Simulation();
@@ -155,8 +160,8 @@ test("swept full crossing latches both edges and next controller input", () => {
   assert.ok(eye.rising && eye.falling && !eye.detected);
   assert.equal(eye.count, 1);
   assert.equal(sim.state.inputs.PE02_Detected, true);
-  // At 1 m of travel the next carton also enters in that same scan.
-  const pair = new Simulation(config({ stepSeconds: 2, speed: 0.5 }));
+  // At 0.85 m of travel the next carton also enters in that same scan.
+  const pair = new Simulation(config({ stepSeconds: 1.7, speed: 0.5 }));
   pair.step();
   assert.equal(pair.state.sensors[1].count, 2);
   assert.ok(pair.state.sensors[1].detected && pair.state.sensors[1].falling);
@@ -218,10 +223,10 @@ test("pause, step, visibility, scaling and bounded catch-up", () => {
 test("accelerated 5000-carton run conserves identity, spacing, detections and distance", () => {
   const sim = new Simulation(),
     s = sim.state;
-  let serial = 3,
+  let serial = s.active,
     discharged = 0;
-  const seen = new Set([1, 2, 3]);
-  const queue = [3, 2, 1];
+  const queue = s.products.map((p) => p.id);
+  const seen = new Set(queue);
   const captured = [new Set(), new Set()];
   for (let k = 0; k < 1400000; k++) {
     const first = s.products[0]?.id;
@@ -266,11 +271,11 @@ test("accelerated 5000-carton run conserves identity, spacing, detections and di
   assert.equal(s.active, 0);
   assert.deepEqual(
     s.sensors.map((e) => e.count),
-    [4997, 5000],
+    [5000 - machine.parcels.length, 5000],
   );
   assert.deepEqual(
     captured.map((set) => set.size),
-    [4997, 5000],
+    [5000 - machine.parcels.length, 5000],
   );
   near(s.mechanical.travel, s.time * machine.speed, 1e-6);
   console.log(

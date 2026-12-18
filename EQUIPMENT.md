@@ -7,12 +7,17 @@ The world origin is on the floor beneath midspan. Y is up and travel is along +X
 | Group | Local origin | Design intent |
 | --- | --- | --- |
 | CV-01 | World origin | Slotted 45 mm stock, slider bed, bearing housings, three return idlers, three leg stations, six adjustable pads and cable trunking |
-| M-01 | Drive-end bearing output face on the +Z shaft axis | Parallel-shaft geared drive, offset motor input, frame torque restraint, terminal box and conduit to trunking |
-| PE-01, PE-02 | Near rail on the roller centreline at each sensing station | Retroreflective photoeyes with opposite reflectors, low guides, cable clips and glands. Axes are 138 mm above the belt. The first carton intersects PE-01. PE-02 has a clear path. |
+| M-01, GB-01 | Drive-end bearing output face on the +Z shaft axis | Parallel-shaft geared drive, offset motor input, frame torque restraint, terminal box and conduit to trunking |
+| PE-01, PE-02, PE-03 | Near rail at X = −1.540, +1.540 and −0.9625 m | Retroreflective infeed, accepted outfeed and camera trigger. Beams run across Z, 30 mm above the belt with a 3 mm radius. |
+| ENC-01 | Return shaft, +Z end | Coupling rotates with the tail drum. Nominal +X travel, 1,024 pulses per 446.1 mm revolution, 0.436 mm per pulse. |
+| CAM-01, LT-01 | X = −693 mm | Vertical lens, paired angled bar lights and JB-01. The optical attachment sits 325 mm above the belt. |
+| CY-01, CY-01A/B | X = +693 mm | Guided slide along +Z with home and extended switches, guarded by GD-01 with illustrative GS-01 interlock |
+| FR-01, PS-01, SV-01 | Service plate behind the pusher | Filter regulator, pressure switch and directional valve |
+| PE-04, PE-05 | Across X on the chute and bin stand | Retroreflective reject confirmation and full detection above the rim. The bin slides out along +Z. |
 | CP-01 | Floor centre of plinth | 720 × 1,580 × 395 mm cabinet with a left-hinged front, interactive HMI-01, side vent and a controller-driven three-colour beacon. The outward door sweep faces free floor. |
-| PK-01 onwards | Centre of each carton | Three carton designs with sequential IDs, seated directly on the carrying surface |
+| PK-01 onwards | Each pack centre | Sequential simulation IDs. One shared SKU per run. |
 
-Each group has a stable Three.js name and local `userData.mounts`. For a future GLB replacement keep its enclosing transform and register its shaft or plinth to local zero. Check the drive input, output and gland or the cabinet base, hinge and beacon references before swapping geometry. The cabinet yaw is in radians.
+Assemblies use stable Three.js names with local mount references. For a future GLB replacement keep its enclosing transform and register its shaft or plinth to local zero. Check the drive input, output and gland or the cabinet base, hinge and beacon references before swapping geometry. The cabinet yaw is in radians.
 
 The labels and Stack29 stack mark are illustrative. No manufacturer CAD, approved brand artwork or wiring schedule was supplied. Cables terminate at the visible trunking. Hidden connections and cabinet internals are omitted.
 
@@ -21,6 +26,7 @@ The labels and Stack29 stack mark are illustrative. No manufacturer CAD, approve
 
 - VFD-01 controls M-01. The normal range is 0 to 50 Hz. At the 50 Hz rating the motor runs at 1,450 rpm, the 20 to 1 gearbox delivers 72.5 rpm and the 142 mm drive drum moves the belt at 0.539045 m/s. Both end drums retain the approved diameter. Lower idlers are 44 mm.
 - The working preset retains 0.360 m/s, equivalent to 33.392 Hz. The drive ramps over the full configured frequency range in 2 s up and 1.5 s down. Partial changes take proportionally less time. Motor rpm equals actual Hz times rated rpm divided by rated Hz. Belt m/s equals gearbox rpm times π times drive diameter in metres divided by 60. These are illustrative no-slip calculations below rated frequency. Electrical behaviour and loads are outside this model.
-- Each photoeye points across Z at 1.038 m above floor with a 4 mm sensing radius. PE-01 sits at X = −0.90475 m and PE-02 at +1.232 m. The two paths share their coordinates with the rendered mounts.
-- Carton lengths are 450, 520 and 395 mm. The feeder waits at least 2.75 s and requires 180 mm edge clearance. Maximum inventory is five. Automatic feeding pauses at zero speed and never queues missed feeds. With open ends, cartons are introduced and removed when their centres meet the transfer axes at ±1.925 m. These transitions are visible. No adjoining machinery or artificial fades conceal them.
-- HMI-01 occupies the original 339 × 191 mm opening in CP-01. Machine coordinates and the cabinet plinth, door, drive and sensor mount references remain unchanged.
+- Orrivale wafer packs measure 180 × 110 × 45 mm. SKU-001 to SKU-004 cover Original, Orange, Mint and Raspberry. Code 39 values are fictional internal identifiers. Feed interval is 1.55 s with 180 mm minimum edge spacing and capacity for eight packs. Centres enter and leave at the open drum axes.
+- A 33° vertical field at 280 mm working distance covers 249 × 166 mm at 3:2. At 0.36 m/s the nominal stopping distance is 180 mm. At maximum speed it is 404 mm, using v²/(2a) with a = 0.539045/1.5 m/s². Of the 1,386 mm from lens to pusher, 982 mm remains for acquisition, decisions and positioning at maximum speed before allowing for tolerances.
+- The guides leave 7 mm per side with a 292 mm break. The 152 × 36 mm pusher sits 5 mm above the belt. Its face travels from Z = −76 mm to +405.5 mm, a 481.5 mm stroke ending 25 mm beyond the chute lip. Future nominal extension and return times are 0.55 and 0.45 s. The 244 mm chute drops 350 mm over 456 mm.
+- HMI-01 occupies the original 339 × 191 mm opening in CP-01. PLC-01 denotes the local simulated controller. Guarding and pneumatics are illustrative only.

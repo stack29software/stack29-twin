@@ -19,8 +19,7 @@ try {
       last: start,
       frames: 0,
       errors: 0,
-      lastID: 3,
-      ids: [3, 2, 1],
+      lastID: r.sim.state.introduced,
       peakTimeError: 0,
     });
     const gl = document.querySelector("canvas").getContext("webgl2");
@@ -34,7 +33,9 @@ try {
         const s = r.sim.state;
         if (
           s.introduced !== s.discharged + s.products.length ||
-          s.products.some((p) => p.gap !== null && p.gap < 0.179999)
+          s.products.some(
+            (p) => p.gap !== null && p.gap < r.sim.config.spacing - 1e-6,
+          )
         )
           data.errors++;
         if (s.introduced !== data.lastID) {

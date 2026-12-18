@@ -14,8 +14,8 @@ export function home(
 ) {
   const portrait = width < height;
   const wide = width / height > 1.85;
-  const angle = portrait ? 1.31 : wide ? 0.46 : 0.56;
-  const elevation = portrait ? 0.765 : wide ? 0.28 : 0.395;
+  const angle = portrait ? 1.22 : wide ? 0.42 : 0.47;
+  const elevation = portrait ? 0.83 : wide ? 0.4 : 0.54;
   const back = new Vector3().setFromSphericalCoords(
     1,
     Math.PI / 2 - elevation,

@@ -1,8 +1,9 @@
+import { encoder, gantry, rejection, chute } from "./cell";
 import { motion } from "./motion";
 import { bounds } from "../camera";
 import * as T from "three";
 import { machine as d } from "../config";
-import { cabinet, cartons, motor } from "./equipment";
+import { cabinet, motor } from "./equipment";
 import { conveyor, photoEye } from "./conveyor";
 import { palette, texture } from "./parts";
 
@@ -13,13 +14,19 @@ export function installation() {
     conveyor(d, m),
     motor(d, m),
     cabinet(d, m),
-    ...d.sensors.map((_, i) => photoEye(d, m, i)),
-    ...cartons(d, m),
+    ...[0, 1, 2].map((i) => photoEye(d, m, i)),
+    encoder(m),
+    gantry(m),
+    rejection(m),
+    chute(m),
   );
   root.updateMatrixWorld(true);
   const boxes = bounds(root);
   const moving = motion(root, m);
-  return { root, boxes, ...moving };
+  const lightTarget = new T.Object3D();
+  lightTarget.position.set(d.vision.x, d.surface, 0);
+  root.add(lightTarget);
+  return { root, boxes, lightTarget, ...moving };
 }
 
 export function environment() {
@@ -91,6 +98,18 @@ export function floorMap() {
         shade(x, s * d.side, 0.19, 0.15, 0.067, 0.41);
         shade(x, s * d.side, 0.088, 0.085, 0.013, 0.82);
       }
+    shade(d.reject, d.binZ, 0.52, 0.51, 0.027, 0.64);
+    shade(d.reject, 0.56, 0.54, 0.85, 0.14, 0.21);
+    shade(d.reject, -0.74, 0.52, 0.77, 0.19, 0.24);
+    for (const s of [-1, 1])
+      shade(
+        d.reject + s * d.cy.post,
+        d.cy.rear + 0.03,
+        0.088,
+        0.088,
+        0.014,
+        0.8,
+      );
     c.translate(d.enclosure[0], d.enclosure[2]);
     c.rotate(-d.cabinetAngle);
     const [w, , b] = d.cabinet;

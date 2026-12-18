@@ -11,7 +11,7 @@ try {
   const panel = p.getByRole("dialog");
   const read = () => p.evaluate(() => window.twinReview.operator.read());
   // The physical CP-01 screen, independent of the toolbar shortcut.
-  await p.mouse.click(205, 330);
+  await p.mouse.click(244, 352);
   await panel.waitFor();
   await shot(p, "overview");
   const before = await read();

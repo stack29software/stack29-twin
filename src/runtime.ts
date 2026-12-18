@@ -2,11 +2,33 @@ import { localOperator, type OperatorPort } from "./sim/operator";
 import { Simulation } from "./sim/engine";
 import { dimensions, layout, machine } from "./config";
 
+export const views = [
+  "Overview",
+  "Vision station",
+  "Inspection camera",
+  "Pneumatic pusher",
+  "Reject chute",
+  "Encoder",
+  "Packaging",
+] as const;
+export type View = (typeof views)[number];
+
 // Browser adapter only. The standalone engine never reads a wall clock.
 export class Runtime {
   readonly sim: Simulation;
   readonly operator: OperatorPort;
   beams = false;
+  variant = machine.sku;
+  extended = false;
+  view: View = "Overview";
+  preset?: (name: View) => void;
+  get sample() {
+    return this.view === "Packaging" && this.sim.status === "Paused";
+  }
+  clearPreview() {
+    this.extended = false;
+    if (this.view === "Packaging") this.preset?.("Overview");
+  }
   private paint?: () => void;
   private last = 0;
   private scans = 0;
@@ -24,6 +46,8 @@ export class Runtime {
     return this.scans ? (1000 * this.cost) / this.scans : 0;
   }
   reset() {
+    this.clearPreview();
+    this.variant = machine.sku;
     this.sim.reset();
     if (this.reduce.matches) this.sim.pause();
     this.last = performance.now();

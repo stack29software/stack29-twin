@@ -12,7 +12,7 @@ export const aluminium = 0xc0c7cd,
   rubber = 0x242a30,
   steel = 0x8b959e,
   bolt = 0xc9cfd2;
-type Finish = "alloy" | "paint" | "rubber" | "paper" | "glass";
+type Finish = "alloy" | "paint" | "rubber" | "glass";
 export type Palette = Record<Finish, T.MeshStandardMaterial>;
 export function texture(
   w: number,
@@ -61,7 +61,6 @@ export function palette(): Palette {
     alloy: finish(0.72, 0.29, grain(5, 14)),
     paint: finish(0.24, 0.32),
     rubber: finish(0.04, 0.8, grain(20, 4)),
-    paper: finish(0, 0.94, grain(34, 4)),
     glass: finish(0.32, 0.16),
   };
 }
@@ -104,14 +103,13 @@ export class Parts {
         y = position.getY(i),
         z = position.getZ(i);
       // Darken the low edges where they meet the belt or floor.
-      const shade =
-        finish === "paper"
-          ? 1 + Math.min(0, y - 0.1) * 1.04
-          : Math.min(1, 0.66 + Math.max(0, y + this.group.position.y) * 0.34);
-      tint
-        .clone()
-        .multiplyScalar(shade)
-        .toArray(colors, i * 3);
+      const shade = Math.min(
+        1,
+        0.66 + Math.max(0, y + this.group.position.y) * 0.34,
+      );
+      colors[3 * i] = tint.r * shade;
+      colors[3 * i + 1] = tint.g * shade;
+      colors[3 * i + 2] = tint.b * shade;
       const u = Math.abs(normal.getX(i)) > 0.7 ? z : x;
       const v = Math.abs(normal.getY(i)) > 0.7 ? z : y;
       uv.setXY(i, u * 4, v * 4);
@@ -169,7 +167,7 @@ export class Parts {
       points.map((p) => new T.Vector3(...p)),
     );
     this.add(
-      new T.TubeGeometry(curve, points.length * 4, r, 8, false),
+      new T.TubeGeometry(curve, points.length * 3, r, r < 0.008 ? 6 : 8, false),
       zero,
       color,
       "rubber",
@@ -195,31 +193,6 @@ export class Parts {
     face.rotation.set(...rot);
     face.receiveShadow = true;
     this.group.add(face);
-  }
-  // Each carton has five independent printed faces but just two inks.
-  combineDecals() {
-    const byMap = new Map<
-      T.Texture,
-      T.Mesh<T.PlaneGeometry, T.MeshStandardMaterial>[]
-    >();
-    for (const child of this.group.children) {
-      if (!(child instanceof T.Mesh)) continue;
-      const map = child.material.map;
-      if (!byMap.has(map)) byMap.set(map, []);
-      byMap.get(map)!.push(child);
-    }
-    for (const faces of byMap.values()) {
-      const merged = mergeGeometries(
-        faces.map((face) => {
-          face.updateMatrix();
-          this.group.remove(face);
-          return face.geometry.applyMatrix4(face.matrix);
-        }),
-      );
-      const mesh = new T.Mesh(merged, faces[0].material);
-      mesh.receiveShadow = true;
-      this.group.add(mesh);
-    }
   }
   finish() {
     this.batches.forEach((geos, finish) => {

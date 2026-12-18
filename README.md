@@ -1,6 +1,6 @@
 # Stack29 digital twin · Phase 1C
 
-CV-01 runs locally in WebGL 2 with three cartons already in motion. PE-01 begins occupied. The first new PE-02 detection is about 0.29 s into the run. The live cabinet display opens a five-screen operator panel. The controller is a TypeScript simulation. No external PLC, network or safety functions are involved.
+CV-01 runs locally in WebGL 2 with six Orrivale wafer packs already in motion. PE-01 begins occupied. The first new PE-02 detection is about 0.24 s into the run. The live cabinet display opens a five-screen operator panel. The controller is a TypeScript simulation. No external PLC, network or safety functions are involved.
 
 ## Run locally
 
@@ -30,6 +30,7 @@ Select the physical CP-01 display or the **HMI** button. The camera frames the s
 
 - Open `?debug=1` for the collapsible, scrollable development panel. It includes the renderer readout. Use `?stats=1` alone for just rendering metrics.
 - Start and Stop command the local drive. The speed slider requests m/s. Reset controller stops the drive and restores the nominal request. Stop lets the system clock, drive ramp and sensor timers continue.
+- **Cell preview** in `?debug=1` selects seven views, four pack designs and either end of the CY-01 stroke. Inspection camera looks down the actual optical axis. Packaging pauses for a single sample. Extended pauses and hides any pack inside the stroke envelope. Neither preview changes inventory. Resume restores live products and retracts the plate.
 - Pause freezes time. Step pauses and executes exactly one scan. Resume runs at 0.25×, 0.5× or 1×. Commands entered while paused take effect on the next scan. Reset simulation restores initial inventory, speed, time, counts and automatic feed.
 - Toggle automatic feed, add one carton if space permits, inspect active positions, display beam paths and bounds, or reset counters. Manual placement is allowed while paused or stopped. New cartons keep distinct serial numbers across counter resets.
 - A hidden tab suspends simulation time. Reduced motion starts paused with a Play simulation button. In diagnostics use Resume instead.
@@ -49,7 +50,7 @@ Open [the production preview](http://127.0.0.1:4173/). With the preview running,
 
 With the local preview running, execute `pnpm endurance` in a separate terminal. It runs for ten minutes without Codex, sampling frame rate, inventory, sensor counts, timing drift and post-GC heap once per minute. Stop with Ctrl+C. The faster `pnpm test` needs neither Chrome nor a server and includes a 5,000-carton accelerated run.
 
-## Phase 1C captures
+## Earlier HMI captures before the inspection retrofit
 
 [Installation](review/phase-1c/desktop.png) · [Overview](review/phase-1c/overview.png) · [VFD trend](review/phase-1c/drive.png) · [Mobile](review/phase-1c/mobile-drive.png)
 

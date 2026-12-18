@@ -86,7 +86,7 @@ test("PE-02 counts first, before discharge. A reset preserves occupancy and move
   assert.equal(read().production.outfeed, 0);
   tick(7000);
   const s = read();
-  assert.ok(s.production.perMinute >= 20 && s.production.perMinute <= 23);
+  assert.ok(Math.abs(s.production.perMinute - 60 / machine.feedSeconds) <= 1);
   assert.equal(s.production.outfeed, sim.state.sensors[1].count - 1);
   assert.equal(s.production.infeed, sim.state.sensors[0].count);
   send({ type: "stop" });

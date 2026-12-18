@@ -190,7 +190,11 @@ try {
     console.log(scenario, result, "live heap bytes", before, await heap());
     assert.ok(result.peakCalls > 0);
     if (scenario === "A") assert.equal(result.idle, "Idle");
-    if (scenario === "D") assert.equal(result.active, 5);
+    if (scenario === "D")
+      assert.equal(
+        result.active,
+        await page.evaluate(() => window.twinReview.sim.config.maxProducts),
+      );
     await page.close();
   }
 } finally {
