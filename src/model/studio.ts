@@ -91,16 +91,30 @@ export function floorMap() {
       c.fillStyle = "rgba(22,31,43," + opacity + ")";
       c.fillRect(x - w / 2, z - b / 2, w, b);
     };
-    shade(0, 0, d.length, 0.79, 0.32, 0.27);
-    shade(0.21, -0.24, d.length, 0.74, 0.19, 0.21);
+    shade(0, 0, d.length, d.beltWidth + 0.19, 0.32, 0.27);
+    shade(0.21, -0.24, d.length, d.beltWidth + 0.14, 0.19, 0.21);
     for (const x of d.stations)
       for (const s of [-1, 1]) {
-        shade(x, s * d.side, 0.19, 0.15, 0.067, 0.41);
-        shade(x, s * d.side, 0.088, 0.085, 0.013, 0.82);
+        shade(x, s * d.footZ, 0.19, 0.15, 0.067, 0.41);
+        shade(x, s * d.footZ, 0.088, 0.085, 0.013, 0.82);
       }
     shade(d.reject, d.binZ, 0.52, 0.51, 0.027, 0.64);
-    shade(d.reject, 0.56, 0.54, 0.85, 0.14, 0.21);
-    shade(d.reject, -0.74, 0.52, 0.77, 0.19, 0.24);
+    shade(
+      d.reject,
+      d.chute.lip + d.chute.run / 2,
+      0.54,
+      d.chute.run + 0.3,
+      0.14,
+      0.21,
+    );
+    shade(
+      d.reject,
+      (d.cy.rear - d.side) / 2,
+      0.52,
+      -d.cy.rear - d.side,
+      0.19,
+      0.24,
+    );
     for (const s of [-1, 1])
       shade(
         d.reject + s * d.cy.post,

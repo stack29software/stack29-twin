@@ -136,7 +136,7 @@ function rollers(m: Palette, root: T.Group) {
     cv.add(g);
     return g;
   });
-  const motor = root.getObjectByName("M-01")!;
+  const motor = root.getObjectByName("M-01-housing")!;
   const shaft = new Parts("gear-output", [0, 0, 0.154], m);
   shaft.cylinder([0, 0, 0], 0.029, 0.006, slot, front);
   shaft.box([0, 0.019, 0.0031], [0.004, 0.014, 0.0004], steel);
@@ -282,6 +282,17 @@ export function motion(root: T.Group, m: Palette) {
     lamp.material.emissive.setHex([0x20ef86, 0xffae19, 0xff3224][i]);
     return lamp.material;
   });
+  const indicators = ["HL01", "HL02", "HL03"].map(
+    (id) =>
+      (
+        root.getObjectByName(id + "-lens") as T.Mesh<
+          T.BufferGeometry,
+          T.MeshStandardMaterial
+        >
+      ).material,
+  );
+  // The simulation has no control-power input. The controller remains powered through Stop.
+  indicators[0].emissiveIntensity = 0.48;
   const leds = [eye(root, 0), eye(root, 1)];
   const debug = guides();
   root.add(debug);
@@ -303,6 +314,8 @@ export function motion(root: T.Group, m: Palette) {
     drums[0].rotation.z = (-2 * t) / d.returnDiameter;
     rotor.rotation.z = output.rotation.z * d.ratio;
     for (const g of idlers) g.rotation.z = (2 * t) / d.idlerDiameter;
+    indicators[1].emissiveIntensity = s.inputs.Drive_Running ? 0.78 : 0;
+    indicators[2].emissiveIntensity = s.mechanical.fault ? 0.82 : 0;
     lamps[0].emissiveIntensity = s.outputs.StackLight_Green ? 0.72 : 0;
     lamps[1].emissiveIntensity = s.outputs.StackLight_Amber ? 0.75 : 0;
     lamps[2].emissiveIntensity = s.outputs.StackLight_Red ? 0.7 : 0;

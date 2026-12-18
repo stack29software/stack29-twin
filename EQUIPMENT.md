@@ -2,11 +2,11 @@
 
 This is a visual concept. Dimensions and clearances are design assumptions for review. Drive sizing, real component interfaces, guarding, electrical design and structural loads remain unverified.
 
-The world origin is on the floor beneath midspan. Y is up and travel is along +X. The operator side is +Z. All values in the code are metres. The default belt is 4,000 mm nose to nose and 600 mm wide. Its working surface is 900 mm above the floor. A 4 mm belt around 71 mm radius drums places the roller axes at Y = 825 mm, X = ±1,925 mm. The underside of the return is 750 mm above the floor.
+The world origin is on the floor beneath midspan. Y is up and travel is along +X. The operator side is +Z. All values in the code are metres. The default belt is 4,000 mm nose to nose and 300 mm wide. Its working surface is 900 mm above the floor. A 4 mm belt around 71 mm radius drums places the roller axes at Y = 825 mm, X = ±1,925 mm. The underside of the return is 750 mm above the floor.
 
 | Group | Local origin | Design intent |
 | --- | --- | --- |
-| CV-01 | World origin | Slotted 45 mm stock, slider bed, bearing housings, three return idlers, three leg stations, six adjustable pads and cable trunking |
+| CV-01 | World origin | Slotted 45 mm stock, slider bed, bearing housings, three return idlers, three transverse bases, six adjustable pads on 620 mm centres and cable trunking |
 | M-01, GB-01 | Drive-end bearing output face on the +Z shaft axis | Parallel-shaft geared drive, offset motor input, frame torque restraint, terminal box and conduit to trunking |
 | PE-01, PE-02, PE-03 | Near rail at X = −1.540, +1.540 and −0.9625 m | Retroreflective infeed, accepted outfeed and camera trigger. Beams run across Z, 30 mm above the belt with a 3 mm radius. |
 | ENC-01 | Return shaft, +Z end | Coupling rotates with the tail drum. Nominal +X travel, 1,024 pulses per 446.1 mm revolution, 0.436 mm per pulse. |
@@ -24,9 +24,17 @@ The labels and Stack29 stack mark are illustrative. No manufacturer CAD, approve
 
 ## Operating assumptions
 
-- VFD-01 controls M-01. The normal range is 0 to 50 Hz. At the 50 Hz rating the motor runs at 1,450 rpm, the 20 to 1 gearbox delivers 72.5 rpm and the 142 mm drive drum moves the belt at 0.539045 m/s. Both end drums retain the approved diameter. Lower idlers are 44 mm.
+- VFD-01 controls M-01. The normal range is 0 to 50 Hz. At the 50 Hz rating the motor runs at 1,450 rpm, the 20 to 1 gearbox delivers 72.5 rpm and the 142 mm drive drum moves the belt at 0.539045 m/s. The illustrative gearmotor housing and rotating details are 85% of their original linear dimensions. Both end drums retain the approved diameter. Lower idlers are 44 mm.
 - The working preset retains 0.360 m/s, equivalent to 33.392 Hz. The drive ramps over the full configured frequency range in 2 s up and 1.5 s down. Partial changes take proportionally less time. Motor rpm equals actual Hz times rated rpm divided by rated Hz. Belt m/s equals gearbox rpm times π times drive diameter in metres divided by 60. These are illustrative no-slip calculations below rated frequency. Electrical behaviour and loads are outside this model.
 - Orrivale wafer packs measure 180 × 110 × 45 mm. SKU-001 to SKU-004 cover Original, Orange, Mint and Raspberry. Code 39 values are fictional internal identifiers. Feed interval is 1.55 s with 180 mm minimum edge spacing and capacity for eight packs. Centres enter and leave at the open drum axes.
 - A 33° vertical field at 280 mm working distance covers 249 × 166 mm at 3:2. At 0.36 m/s the nominal stopping distance is 180 mm. At maximum speed it is 404 mm, using v²/(2a) with a = 0.539045/1.5 m/s². Of the 1,386 mm from lens to pusher, 982 mm remains for acquisition, decisions and positioning at maximum speed before allowing for tolerances.
-- The guides leave 7 mm per side with a 292 mm break. The 152 × 36 mm pusher sits 5 mm above the belt. Its face travels from Z = −76 mm to +405.5 mm, a 481.5 mm stroke ending 25 mm beyond the chute lip. Future nominal extension and return times are 0.55 and 0.45 s. The 244 mm chute drops 350 mm over 456 mm.
+- The flared polymer guides are spaced 124 mm apart and leave 7 mm per side with a 292 mm break. The 152 × 36 mm pusher sits 5 mm above the belt. Its face travels from Z = −76 mm to +255.5 mm, a 331.5 mm stroke ending 25 mm beyond the chute lip. Future nominal extension and return times are 0.55 and 0.45 s. The 244 mm chute uses 2.5 mm sheet with 70 mm returned sides. It drops 400 mm over 478 mm and extends 152 mm into the bin footprint.
 - HMI-01 occupies the original 339 × 191 mm opening in CP-01. PLC-01 denotes the local simulated controller. Guarding and pneumatics are illustrative only.
+
+## CP01 door and supply controls
+
+- The 22 mm devices sit on 60 mm centres. Each bezel seats on a white engraved 52 × 60 × 1.5 mm plate with a 22 mm bore.
+- HL01 stays white while the local controller is powered, including Stop. There is no independent supply input. HL02 follows drive running feedback and HL03 the active drive fault.
+- SA01 selects Manual or Auto visually. SB01, SB02 and SB03 represent Start, Stop and Reset. These devices, the 40 mm ES01 mushroom and door-mounted QS01 isolator have no command or safety functions.
+
+- QS01 sits to the right of the HMI. The door operator carries coupling and interlock mounting references. The fixed cabinet records the corresponding rear shaft axis. No internal switchgear is fitted.

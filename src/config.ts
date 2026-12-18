@@ -82,7 +82,7 @@ export interface Dimensions {
 }
 export const dimensions: Dimensions = {
   length: 4,
-  beltWidth: 0.6,
+  beltWidth: 0.3,
   surface: 0.9,
   driveDiameter: 0.142,
   returnDiameter: 0.142,
@@ -141,6 +141,7 @@ export function layout(d: Dimensions) {
   const frameTop = axis + 0.045,
     base = axis - 0.045;
   const cabinetAngle = 0.31;
+  const footZ = Math.max(side + 0.044, 0.31);
   const trayZ = side - 0.088,
     trayY = base - 0.116;
   const returnY = (x: number) =>
@@ -158,11 +159,13 @@ export function layout(d: Dimensions) {
   const chute = {
     start: beltWidth / 2 + 0.002,
     lip: side + rail / 2 + 0.02,
-    run: 0.456,
-    drop: 0.35,
+    run: 0.478,
+    drop: 0.4,
+    thickness: 0.0025,
+    wall: 0.07,
     width: lengthX + 0.064,
   };
-  const binZ = chute.lip + chute.run + 0.046;
+  const binZ = chute.lip + chute.run + 0.078;
   const home = -guide - 0.014,
     extended = chute.lip + 0.025;
   const bodyZ = -side - 0.068,
@@ -176,6 +179,11 @@ export function layout(d: Dimensions) {
     axisY: surface + 0.09,
     rear: bodyZ - stroke - 0.22,
     bodyZ,
+    supplyZ: -side - rail / 2 - 0.203,
+    // With the 35 mm carriage fully out, keep the piston in the bore
+    // and both guides through the rear bearings.
+    pistonLength: extended - 0.035 - bodyZ + 0.065,
+    guideLength: extended - 0.035 - bodyZ + 0.136,
     extendSeconds: d.cylinderSeconds[0],
     retractSeconds: d.cylinderSeconds[1],
   };
@@ -188,7 +196,7 @@ export function layout(d: Dimensions) {
     aspect: 1.5,
     fovHeight,
     fovWidth: 1.5 * fovHeight,
-    barZ: widthZ / 2 + 0.094,
+    barZ: Math.min(widthZ / 2 + 0.094, side - 0.066),
     barY: surface + 0.172,
   };
   const circumference = Math.PI * d.returnDiameter;
@@ -235,7 +243,12 @@ export function layout(d: Dimensions) {
     },
     {
       x: reject,
-      y: surface - 0.003 - chute.drop * 0.6 + 0.026 * Math.cos(slopeAngle),
+      y:
+        surface -
+        0.001 -
+        chute.thickness / 2 -
+        chute.drop * 0.6 +
+        0.026 * Math.cos(slopeAngle),
       z: chuteSensorZ,
       half: chute.width / 2,
       axis: "x",
@@ -243,7 +256,7 @@ export function layout(d: Dimensions) {
     { x: reject, y: 0.375, z: binZ + 0.095, half: 0.207, axis: "x" },
   ];
   const drive: Point = [end, axis, side + rail / 2 + 0.047];
-  const enclosure: Point = [-length / 2 - 0.11, 0, side + 0.82];
+  const enclosure: Point = [-length / 2 - 0.11, 0, 1.158];
   return {
     ...d,
     radius,
@@ -261,6 +274,27 @@ export function layout(d: Dimensions) {
     frameTop,
     returnY,
     base,
+    footZ,
+    driveScale: 0.85,
+    panel: {
+      pitch: 0.06,
+      lamps: 1.038,
+      buttons: 0.94,
+      stop: 0.806,
+      isolator: d.cabinet[1] - 0.329,
+      isolatorX: d.cabinet[0] / 2 - 0.084,
+      doorThickness: 0.02,
+      legend: {
+        width: 0.052,
+        height: 0.06,
+        boreFromBottom: 0.0235,
+        corner: 0.0017,
+        bevel: 0.00016,
+      },
+      deviceRadius: 0.011,
+      labelHeight: 0.014,
+      labelThickness: 0.0015,
+    },
     trayZ,
     trayY,
     cabinetAngle,

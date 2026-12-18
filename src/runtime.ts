@@ -61,12 +61,14 @@ export class Runtime {
   connect(paint: () => void) {
     this.paint = paint;
     const sim = this.sim;
+    let fault = sim.state.mechanical.fault;
     const run = () => {
       const t = performance.now();
       const before = sim.displayTravel,
         o = sim.state.outputs;
       const green = o.StackLight_Green,
-        amber = o.StackLight_Amber;
+        amber = o.StackLight_Amber,
+        running = sim.state.inputs.Drive_Running;
       const n = sim.advance((t - this.last) / 1000);
       this.last = t;
       if (n) {
@@ -76,9 +78,12 @@ export class Runtime {
       if (
         before !== sim.displayTravel ||
         green !== o.StackLight_Green ||
-        amber !== o.StackLight_Amber
+        amber !== o.StackLight_Amber ||
+        running !== sim.state.inputs.Drive_Running ||
+        fault !== sim.state.mechanical.fault
       )
         paint();
+      fault = sim.state.mechanical.fault;
       this.frame = requestAnimationFrame(run);
     };
     const visibility = () => {

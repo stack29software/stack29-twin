@@ -1,3 +1,4 @@
+import { panelHardware } from "./panelHardware";
 import type { Layout, Point } from "../config";
 import {
   Parts,
@@ -35,7 +36,14 @@ export function motor(d: Layout, m: Palette) {
     y = -0.078,
     blue = 0x115b91,
     dark = 0x123e60;
-  const p = new Parts("M-01", d.drive, m, {
+  const scale = d.driveScale;
+  const mount = new Parts("M-01", d.drive, m, {
+    output: [0, 0, 0],
+    input: [x * scale, y * scale, 0.13 * scale],
+    gland: [(x - 0.089) * scale, (y + 0.116) * scale, 0.248 * scale],
+  });
+  // Only the reducer, motor and rotating detail step down a frame size.
+  const p = new Parts("M-01-housing", [0, 0, 0], m, {
     output: [0, 0, 0],
     input: [x, y, 0.13],
     gland: [x - 0.089, y + 0.116, 0.248],
@@ -119,20 +127,23 @@ export function motor(d: Layout, m: Palette) {
     6,
   );
   p.cylinder([x - 0.08, y + 0.116, 0.248], 0.013, 0.018, rubber, along);
-  p.hose(
+  const housing = p.finish();
+  housing.scale.setScalar(scale);
+  mount.group.add(housing);
+  mount.hose(
     [
-      [x - 0.089, y + 0.116, 0.248],
-      [-0.297, 0.035, 0.245],
-      [-0.368, -0.072, 0.194],
-      [-0.388, -0.17, 0.074],
-      [-0.386, d.trayY - d.axis, d.trayZ - d.drive[2] + 0.05],
+      [(x - 0.089) * scale, (y + 0.116) * scale, 0.248 * scale],
+      [-0.27, 0.032, 0.211],
+      [-0.348, -0.072, 0.157],
+      [-0.422, -0.17, 0.058],
+      [-0.448, d.trayY - d.axis, d.trayZ - d.drive[2] + 0.05],
     ],
     0.011,
     rubber,
   );
-  const gland: Point = [-0.386, d.trayY - d.axis, d.trayZ - d.drive[2] + 0.038];
-  p.cylinder(gland, 0.022, 0.034, steel, front, "alloy", 6);
-  p.cylinder(
+  const gland: Point = [-0.448, d.trayY - d.axis, d.trayZ - d.drive[2] + 0.038];
+  mount.cylinder(gland, 0.022, 0.034, steel, front, "alloy", 6);
+  mount.cylinder(
     [gland[0], gland[1], gland[2] + 0.021],
     0.016,
     0.017,
@@ -140,11 +151,17 @@ export function motor(d: Layout, m: Palette) {
     front,
   );
   // Restrain gearbox torque against the adjacent frame slot.
-  p.box([-0.21, 0.023, -0.01], [0.185, 0.035, 0.025], steel, "alloy", 0.004);
-  p.box([-0.277, 0.023, -0.032], [0.052, 0.036, 0.03], steel);
-  p.hex([-0.277, 0.023, 0.005], 0.011);
-  p.box([-0.161, 0.023, 0.007], [0.04, 0.034, 0.018], steel);
-  return p.finish();
+  mount.box(
+    [-0.21, 0.023, -0.01],
+    [0.185, 0.035, 0.025],
+    steel,
+    "alloy",
+    0.004,
+  );
+  mount.box([-0.277, 0.023, -0.032], [0.052, 0.036, 0.03], steel);
+  mount.hex([-0.277, 0.023, 0.005], 0.011);
+  mount.box([-0.139, 0.023, 0.007], [0.04, 0.034, 0.018], steel);
+  return mount.finish();
 }
 
 export function cabinet(d: Layout, m: Palette) {
@@ -155,6 +172,8 @@ export function cabinet(d: Layout, m: Palette) {
     base: [0, 0, 0],
     door: [-w / 2, h / 2, z],
     beacon: [w * 0.31, h, 0],
+    // Stationary rear datum for a future backplate switch on the closed shaft line.
+    QS01RearAxis: [d.panel.isolatorX, d.panel.isolator, -z],
   });
   p.group.rotation.y = d.cabinetAngle;
   p.box([0, 0.055, 0], [w - 0.024, 0.11, b - 0.024], slot, "paint", 0.006);
@@ -166,9 +185,13 @@ export function cabinet(d: Layout, m: Palette) {
     "rubber",
     0.002,
   );
-  p.box(
-    [0, (h + 0.11) / 2, z + 0.015],
-    [w - 0.019, h - 0.131, 0.02],
+  const door = new Parts("CP-01-door", [0, 0, 0], m, {
+    hinge: [-w / 2, h / 2, z + 0.007],
+    QS01: [d.panel.isolatorX, d.panel.isolator, face],
+  });
+  door.box(
+    [0, (h + 0.11) / 2, face - d.panel.doorThickness / 2],
+    [w - 0.019, h - 0.131, d.panel.doorThickness],
     0xebecef,
     "paint",
     0.005,
@@ -180,21 +203,21 @@ export function cabinet(d: Layout, m: Palette) {
   }
   for (const a of [-1, 1])
     p.hex([a * (w / 2 - 0.053), 0.056, z - 0.009], 0.008);
-  p.box(
+  door.box(
     [w / 2 - 0.059, 0.866, face + 0.007],
     [0.041, 0.233, 0.014],
     slot,
     "paint",
     0.006,
   );
-  p.box(
+  door.box(
     [w / 2 - 0.059, 0.865, face + 0.025],
     [0.024, 0.151, 0.03],
     rubber,
     "rubber",
     0.006,
   );
-  p.cylinder(
+  door.cylinder(
     [w / 2 - 0.059, 0.96, face + 0.016],
     0.01,
     0.006,
@@ -202,10 +225,17 @@ export function cabinet(d: Layout, m: Palette) {
     front,
   );
   const cy = h - 0.329;
-  p.box([0, cy, face + 0.007], [0.407, 0.271, 0.016], 0x1a2025, "paint", 0.009);
-  p.box([0, cy, face + 0.016], [0.384, 0.247, 0.004], slot, "glass", 0.002);
+  door.box(
+    [0, cy, face + 0.007],
+    [0.407, 0.271, 0.016],
+    0x1a2025,
+    "paint",
+    0.009,
+  );
+  door.box([0, cy, face + 0.016], [0.384, 0.247, 0.004], slot, "glass", 0.002);
 
-  p.decal([0, 0.598, face + 0.001], 0.105, 0.095, hazard());
+  panelHardware(d, door, m, face);
+  door.decal([0, 0.598, face + 0.001], 0.105, 0.095, hazard());
   const plate = texture(512, 144, (c) => {
     c.fillStyle = "#222931";
     c.fillRect(0, 0, 512, 144);
@@ -215,7 +245,8 @@ export function cabinet(d: Layout, m: Palette) {
     c.font = "bold 98px Arial";
     c.fillText("Stack29", 62, 106);
   });
-  p.decal([-0.214, h - 0.084, face + 0.001], 0.177, 0.05, plate);
+  door.decal([-0.214, h - 0.084, face + 0.001], 0.177, 0.05, plate);
+  p.group.add(door.finish());
   // Louvered side intake with folded edges.
   p.box(
     [w / 2 + 0.005, 0.39, 0],

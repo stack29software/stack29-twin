@@ -49,17 +49,31 @@ function frame(p: Parts, d: Layout) {
     for (const i of signs)
       extrusion(p, [0, axis + i * 0.0225, z], [end * 2 - 0.282, 0.045, r], 0);
     for (const x of stations) {
-      extrusion(p, [x, (base + f) / 2, z], [r, base - f, r], 1);
+      const padZ = s * d.footZ;
+      extrusion(p, [x, (base + f + r) / 2, z], [r, base - f - r, r], 1);
+      // Fasten each post to the transverse base with an outward-facing angle.
       p.box(
-        [x, f - 0.008, z],
+        [x, f + r + 0.024, z + s * (r / 2 + 0.003)],
+        [0.04, 0.048, 0.006],
+        steel,
+      );
+      p.box(
+        [x, f + r + 0.003, z + s * (r / 2 + 0.023)],
+        [0.04, 0.006, 0.046],
+        steel,
+      );
+      p.hex([x, f + r + 0.032, z + s * (r / 2 + 0.009)], 0.007);
+      p.hex([x, f + r + 0.009, z + s * (r / 2 + 0.032)], 0.007, [0, 0, 0]);
+      p.box(
+        [x, f - 0.008, padZ],
         [r + 0.002, 0.016, r + 0.002],
         slot,
         "paint",
         0.002,
       );
-      p.cylinder([x, (f + 0.016) / 2, z], 0.009, f - 0.044, steel);
+      p.cylinder([x, (f + 0.016) / 2, padZ], 0.009, f - 0.044, steel);
       p.cylinder(
-        [x, f - 0.022, z],
+        [x, f - 0.022, padZ],
         0.017,
         0.012,
         aluminium,
@@ -67,8 +81,8 @@ function frame(p: Parts, d: Layout) {
         "alloy",
         6,
       );
-      p.cylinder([x, 0.027, z], 0.031, 0.019, steel);
-      p.cylinder([x, 0.01, z], 0.046, 0.02, rubber, undefined, "rubber");
+      p.cylinder([x, 0.027, padZ], 0.031, 0.019, steel);
+      p.cylinder([x, 0.01, padZ], 0.046, 0.02, rubber, undefined, "rubber");
       p.box(
         [x, base + 0.01, s * (outer + 0.004)],
         [0.113, 0.146, 0.008],
@@ -136,6 +150,15 @@ function frame(p: Parts, d: Layout) {
     }
   }
   for (const x of stations) {
+    extrusion(p, [x, f + r / 2, 0], [r, r, 2 * d.footZ + 0.058], 2);
+    for (const s of signs)
+      p.box(
+        [x, f + r / 2, s * (d.footZ + 0.031)],
+        [r, 0.045, 0.004],
+        rubber,
+        "rubber",
+        0.001,
+      );
     extrusion(p, [x, 0.22, 0], [r, r, side * 2 - r], 2);
   }
   for (const s of signs) {
@@ -168,72 +191,114 @@ function frame(p: Parts, d: Layout) {
 export function conveyor(d: Layout, m: Palette) {
   const p = new Parts("CV-01", [0, 0, 0], m, { drive: d.drive });
   frame(p, d);
-  // Low wear strips leave the photoeye axes clear. Each support slides on a cross rod.
   const left = d.reject - d.opening / 2,
     right = d.reject + d.opening / 2;
   for (const s of signs) {
-    const z = s * (d.guide + 0.005);
+    // A shallow lead-in before each straight, with the backing behind the polymer.
+    const y = d.surface + 0.014;
     for (const [a, b] of [
-      [d.tailX + 0.114, left],
-      [right, d.end - 0.114],
+      [d.tailX + 0.092, left],
+      [right, d.end - 0.102],
     ]) {
+      const lead = 0.068,
+        flare = 0.014,
+        angle = s * Math.atan2(flare, lead);
+      const straight = b - a - lead;
       p.box(
-        [(a + b) / 2, d.surface + 0.011, z],
-        [b - a, 0.014, 0.01],
-        0x425360,
+        [(a + b + lead) / 2, y, s * (d.guide + 0.005)],
+        [straight, 0.019, 0.01],
+        0xf1efe2,
         "rubber",
-        0.002,
+        0.0025,
       );
       p.box(
-        [(a + b) / 2, d.surface + 0.012, z + s * 0.008],
-        [b - a - 0.005, 0.013, 0.006],
+        [a + lead / 2, y, s * (d.guide + 0.005 + flare / 2)],
+        [Math.hypot(lead, flare) + 0.002, 0.019, 0.01],
+        0xf1efe2,
+        "rubber",
+        0.0025,
+        [0, angle, 0],
+      );
+      p.box(
+        [(a + b + lead) / 2, y, s * (d.guide + 0.013)],
+        [straight - 0.009, 0.017, 0.006],
         aluminium,
         "alloy",
-        0.001,
+        0.0015,
       );
     }
     for (const x of [
-      d.tailX + 0.186,
+      d.tailX + 0.219,
       d.trigger - 0.19,
       d.vision.x + 0.336,
-      left - 0.106,
-      right + 0.106,
-      d.end - 0.189,
+      left - 0.118,
+      right + 0.118,
+      d.end - 0.212,
     ]) {
+      const z = s * d.side,
+        rodY = d.surface + 0.032;
+      const inner = d.guide + 0.018,
+        outer = d.side + 0.046;
       p.box(
-        [x, d.frameTop + 0.037, s * d.side],
-        [0.032, 0.074, 0.035],
+        [x, d.frameTop + 0.008, z],
+        [0.047, 0.016, 0.044],
         steel,
         "alloy",
-        0.003,
+        0.002,
       );
       p.box(
-        [x, d.surface + 0.029, s * d.side],
-        [0.045, 0.031, 0.047],
-        slot,
-        "paint",
-        0.004,
-      );
-      p.cylinder(
-        [x, d.surface + 0.029, (s * (d.side + d.guide + 0.051)) / 2],
-        0.006,
-        d.side - d.guide + 0.021,
+        [x, d.surface - 0.002, z],
+        [0.026, 0.04, 0.028],
         aluminium,
+        "alloy",
+        0.002,
+      );
+      p.box([x, rodY, z], [0.038, 0.03, 0.036], slot, "paint", 0.004);
+      p.cylinder(
+        [x, rodY, (s * (inner + outer)) / 2],
+        0.005,
+        outer - inner,
+        bolt,
         front,
         "alloy",
-        12,
+        16,
       );
       p.cylinder(
-        [x, d.surface + 0.05, s * d.side],
-        0.013,
-        0.013,
+        [x, rodY, s * (outer + 0.002)],
+        0.006,
+        0.004,
+        rubber,
+        front,
+        "rubber",
+        12,
+      );
+      p.cylinder([x, rodY + 0.019, z], 0.005, 0.012, steel);
+      p.cylinder(
+        [x, rodY + 0.028, z],
+        0.0135,
+        0.012,
         rubber,
         undefined,
         "rubber",
-        10,
+        12,
       );
-      p.box([x, d.surface + 0.022, z + s * 0.016], [0.025, 0.029, 0.01], steel);
-      p.hex([x, d.surface + 0.012, z + s * 0.024], 0.005);
+      p.cylinder(
+        [x, rodY + 0.034, z],
+        0.008,
+        0.002,
+        slot,
+        undefined,
+        "paint",
+        16,
+      );
+      p.box(
+        [x, d.surface + 0.023, s * (inner + 0.004)],
+        [0.025, 0.034, 0.012],
+        steel,
+        "alloy",
+        0.002,
+      );
+      p.hex([x, y, s * (inner + 0.013)], 0.005);
     }
   }
 

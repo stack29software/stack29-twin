@@ -220,9 +220,9 @@ export function gantry(m: Palette) {
     p.hose(
       [
         [0.099, ly + 0.023, lz + s * 0.019],
-        [0.127, ly + 0.042, lz + s * 0.045],
-        [0.155, ly + 0.072, lz + s * 0.081],
-        [0.166, ly + 0.073, z - s * 0.033],
+        [0.121, ly + 0.052, lz + s * 0.03],
+        [0.135, ly + 0.077, (z + lz) / 2 + s * 0.018],
+        [0.161, ly + 0.079, z - s * 0.01],
         [offset, ly + 0.052, z],
       ],
       0.004,
@@ -331,7 +331,7 @@ export function rejection(m: Palette) {
   const a = c.axisY - y,
     body = c.bodyZ,
     back = body - c.stroke - 0.095;
-  const { post, rear } = c;
+  const { post, rear, supplyZ } = c;
   // Table attached to the back rail. Extra rear legs carry the overhung cylinder.
   for (const s of sides) {
     const u = s * post;
@@ -475,19 +475,19 @@ export function rejection(m: Palette) {
         [lane, 0.105, z],
         [lane, 0.025, z],
         [lane, 0.006, z + (i ? 0.04 : -0.04)],
-        [lane, 0.005, -0.609 - i * 0.065],
-        [0.216, 0.006, -0.59 - i * 0.043],
-        [0.239, 0.014, -0.53 - i * 0.025],
-        [0.244, 0.052 + i * 0.035, -0.479],
-        [0.269, 0.086 + i * 0.036, -0.459],
-        [0.29, 0.086 + i * 0.036, -0.477],
-        [0.29, 0.086 + i * 0.036, -0.49],
+        [lane, 0.005, supplyZ - 0.04 - i * 0.057],
+        [0.216, 0.006, supplyZ - 0.027 - i * 0.043],
+        [0.239, 0.014, supplyZ + 0.033 - i * 0.025],
+        [0.244, 0.052 + i * 0.035, supplyZ + 0.084],
+        [0.269, 0.086 + i * 0.036, supplyZ + 0.104],
+        [0.29, 0.086 + i * 0.036, supplyZ + 0.086],
+        [0.29, 0.086 + i * 0.036, supplyZ + 0.073],
       ],
       0.005,
       cyan,
     );
   }
-  for (const z of [-0.524, -0.755, -0.892])
+  for (const z of [body - 0.097, back + 0.092])
     p.box([0.152, -0.002, z], [0.051, 0.026, 0.009], steel);
   p.box([0, a + 0.04, (body + back) / 2], [0.077, 0.005, 0.024], steel);
   tag(p, "CY-01", [0, a + 0.043, (body + back) / 2], 0.072, up);
@@ -509,7 +509,7 @@ export function rejection(m: Palette) {
   );
   moving.box([0, a, -0.026], [0.17, 0.036, 0.018], steel, "alloy", 0.004);
   for (const u of [-0.071, 0, 0.071]) {
-    const rod = c.stroke + (u === 0 ? 0.348 : 0.41);
+    const rod = u === 0 ? c.pistonLength : c.guideLength;
     moving.cylinder(
       [u, a, -0.035 - rod / 2],
       u === 0 ? 0.013 : 0.009,
@@ -526,7 +526,7 @@ export function rejection(m: Palette) {
 }
 
 function supply(p: Parts) {
-  const z = -0.563,
+  const z = d.cy.supplyZ,
     u = 0.352;
   mount(p, "FR-01", [u, 0.1, z]);
   mount(p, "PS-01", [u + 0.067, 0.149, z]);
@@ -596,7 +596,7 @@ function supply(p: Parts) {
       [0.471, 0.119, z + 0.037],
       [0.513, 0.115, z + 0.037],
       [0.53, 0.042, z + 0.037],
-      [0.518, -0.016, -0.472],
+      [0.518, -0.016, z + 0.091],
       [0.494, -0.051, -edge],
     ],
     0.006,
@@ -606,7 +606,7 @@ function supply(p: Parts) {
     [
       [0.29, 0.037, z + 0.042],
       [0.28, 0.01, z + 0.043],
-      [0.286, -0.032, -0.486],
+      [0.286, -0.032, z + 0.077],
       [0.303, -0.059, -edge],
     ],
     0.005,
@@ -630,7 +630,7 @@ function guard(p: Parts, post: number, rear: number) {
   const top = 0.273,
     nose = edge + 0.012;
   mount(p, "GD-01", [0, top, 0]);
-  mount(p, "GS-01", [post, top, -0.32]);
+  mount(p, "GS-01", [post, top, -edge + 0.041]);
   const glass = new T.MeshStandardMaterial({
     color: 0xa9d6df,
     transparent: true,
@@ -675,7 +675,7 @@ function guard(p: Parts, post: number, rear: number) {
     pane([x, 0.14, (rear - edge) / 2], [0.004, 0.233, -edge - rear - 0.023]);
     pane([x, 0.168, 0], [0.004, 0.18, 2 * edge - 0.024]);
     p.box([x, 0.073, 0], [0.012, 0.012, 2 * edge], steel);
-    for (const z of [-edge + 0.045, 0.29, rear + 0.038])
+    for (const z of [-edge + 0.045, edge - 0.07, rear + 0.038])
       p.hex([x, 0.286, z], 0.006, [0, 0, 0]);
   }
   for (const z of [nose, rear, -edge])
@@ -685,16 +685,22 @@ function guard(p: Parts, post: number, rear: number) {
   pane([0, 0.13, rear], [0.38, 0.25, 0.004]);
   pane([0, 0.202, nose], [0.38, 0.112, 0.004]);
   p.group.add(new T.Mesh(mergeGeometries(panels), glass));
-  for (const z of [-0.21, 0.2])
+  for (const z of [-edge + 0.057, edge - 0.057])
     p.box([-post, 0.29, z], [0.048, 0.013, 0.053], slot, "paint", 0.003);
-  p.box([post, 0.288, -0.32], [0.034, 0.025, 0.073], 0xe5a22b, "paint", 0.003);
-  p.box([post - 0.021, 0.286, -0.32], [0.012, 0.018, 0.035], slot);
+  p.box(
+    [post, 0.288, -edge + 0.041],
+    [0.034, 0.025, 0.073],
+    0xe5a22b,
+    "paint",
+    0.003,
+  );
+  p.box([post - 0.021, 0.286, -edge + 0.041], [0.012, 0.018, 0.035], slot);
   p.hose(
     [
-      [post, 0.288, -0.351],
-      [post + 0.018, 0.265, -0.367],
-      [post + 0.018, 0.159, -0.372],
-      [post + 0.018, -0.036, -0.372],
+      [post, 0.288, -edge + 0.01],
+      [post + 0.018, 0.265, -edge - 0.007],
+      [post + 0.018, 0.159, -edge - 0.012],
+      [post + 0.018, -0.036, -edge - 0.012],
     ],
     0.004,
     rubber,
@@ -749,7 +755,7 @@ function rejectEye(p: Parts, index: 3 | 4) {
 }
 
 export function chute(m: Palette) {
-  const { width: w, lip, start, run, drop } = d.chute;
+  const { width: w, lip, start, run, drop, wall, thickness: t } = d.chute;
   const p = new Parts("Reject chute", [d.reject, 0, 0], m, {
     entry: [0, y, start],
     exit: [0, y - drop, lip + run],
@@ -757,46 +763,66 @@ export function chute(m: Palette) {
   const angle = Math.atan2(drop, run),
     span = Math.hypot(drop, run);
   const rot: Point = [angle, 0, 0];
+  const bed = y - 0.001 - t / 2;
+  const metal = 0xa7b2ba;
   const slope = (x: number, h: number, dist: number): Point => [
     x,
-    y - 0.003 + h * Math.cos(angle) - dist * Math.sin(angle),
+    bed + h * Math.cos(angle) - dist * Math.sin(angle),
     lip + h * Math.sin(angle) + dist * Math.cos(angle),
   ];
-  p.box([0, y - 0.003, (lip + start) / 2], [w, 0.004, lip - start], steel);
-  p.box(slope(0, 0, span / 2), [w, 0.004, span], aluminium, "alloy", 0, rot);
+  // Flush transfer tongue and folded chute. Keep the hem on the outside.
+  p.box([0, bed, (lip + start) / 2], [w, t, lip - start], metal);
+  p.box(slope(0, 0, span / 2), [w, t, span], metal, "alloy", 0, rot);
+  // Continuous side profile with a mitred top hem and a cut-out for PE-04.
+  const corner = wall * Math.tan(angle / 2);
+  const cheek = new T.Shape();
+  cheek.moveTo(start - lip, 0);
+  cheek.lineTo(0, 0);
+  cheek.lineTo(run, -drop);
+  cheek.lineTo(run + wall * Math.sin(angle), wall * Math.cos(angle) - drop);
+  cheek.lineTo(corner, wall);
+  cheek.lineTo(start - lip, wall);
+  cheek.closePath();
+  const port = new T.Path();
+  port.absarc(
+    d.paths[3].z - lip,
+    d.paths[3].y - bed,
+    0.019,
+    0,
+    Math.PI * 2,
+    true,
+  );
+  cheek.holes.push(port);
   for (const s of sides) {
-    const x = s * (w / 2 + 0.002);
-    p.box(
-      [x, y + 0.025, (lip + start) / 2],
-      [0.004, 0.059, lip - start],
-      steel,
-    );
-    // Split the cheek at the optical ports. A rolled edge stiffens the fold.
-    const gap = 0.02;
-    for (const [a, b] of [
-      [0, 0.6 * span - gap],
-      [0.6 * span + gap, span],
-    ])
-      p.box(
-        slope(x, 0.027, (a + b) / 2),
-        [0.004, 0.059, b - a],
-        steel,
-        "alloy",
-        0,
-        rot,
-      );
-    p.box(
-      slope(x, 0.054, span / 2),
-      [0.009, 0.006, span],
-      aluminium,
+    const x = (s * (w + t)) / 2;
+    p.add(
+      new T.ExtrudeGeometry(cheek, {
+        depth: t,
+        bevelEnabled: false,
+        curveSegments: 10,
+      }),
+      [x + t / 2, bed, lip],
+      metal,
       "alloy",
-      0.001,
+      [0, -halfPi, 0],
+    );
+    p.box(
+      [x + s * 0.005, bed + wall, (lip + start + corner) / 2],
+      [0.012, t, lip - start + corner],
+      metal,
+    );
+    p.box(
+      slope(x + s * 0.005, wall, (span - corner) / 2),
+      [0.012, t, span + corner],
+      metal,
+      "alloy",
+      0,
       rot,
     );
     p.box(
-      slope(x, 0.004, 0.6 * span),
-      [0.004, 0.01, 0.044],
-      steel,
+      slope(x + s * 0.01, wall - 0.004, (span - corner) / 2),
+      [t, 0.009, span + corner],
+      metal,
       "alloy",
       0,
       rot,
@@ -856,7 +882,7 @@ export function chute(m: Palette) {
       [0.152, d.trayY, d.trayZ + 0.03],
     ],
     0.004,
-    rubber,
+    0xff771a,
   );
   for (const t of [0.26, 0.46])
     p.box(
@@ -882,6 +908,23 @@ export function chute(m: Palette) {
     p.box([u, 0.045, b], [0.036, 0.049, depth + 0.045], steel, "alloy", 0.004);
     p.box([u, (h + 0.045) / 2, z], [0.026, h - 0.089, 0.028], steel);
     p.box([u, 0.079, z], [0.047, 0.018, 0.064], slot);
+    // Raised rear stops and replaceable rub strips leave the front open.
+    p.box(
+      [s * 0.17, 0.071, b - depth / 2 - 0.012],
+      [0.048, 0.069, 0.012],
+      rubber,
+      "rubber",
+      0.002,
+    );
+    p.box(
+      [s * 0.211, 0.052, b],
+      [0.005, 0.029, depth - 0.016],
+      rubber,
+      "rubber",
+      0.002,
+    );
+    for (const end of [-1, 1])
+      p.hex([u, 0.072, b + end * (depth / 2 - 0.021)], 0.006, [0, 0, 0]);
     p.hex([u, 0.091, z - 0.021], 0.007, [0, 0, 0]);
     bin.box(
       [s * 0.19, (high + 0.044) / 2, 0],
@@ -930,6 +973,7 @@ export function chute(m: Palette) {
   tag(bin, "REJECT", [0, 0.156, depth / 2 + 0.001], 0.17);
   p.group.add(bin.finish());
   rejectEye(p, 4);
+  const trunk = d.trayZ + 0.065;
   p.hose(
     [
       [half + 0.057, h, z],
@@ -939,28 +983,34 @@ export function chute(m: Palette) {
       [0.248, 0.064, b],
       [0.248, 0.055, b - 0.214],
       [0.208, 0.026, b - 0.275],
-      [0.152, 0.026, 0.418],
-      [0.095, 0.03, 0.34],
+      [0.152, 0.026, trunk + 0.106],
+      [0.095, 0.03, trunk + 0.019],
     ],
     0.004,
-    rubber,
+    0xff771a,
   );
   for (const level of [0.132, 0.273])
     p.box([half + 0.027, level, z], [0.041, 0.009, 0.032], slot);
-  p.box([0.096, 0.025, 0.34], [0.072, 0.05, 0.088], steel, "paint", 0.004);
+  p.box(
+    [0.096, 0.025, trunk + 0.019],
+    [0.072, 0.05, 0.088],
+    steel,
+    "paint",
+    0.004,
+  );
 
-  p.box([0.075, d.trayY - 0.031, 0.29], [0.03, 0.017, 0.064], steel);
+  p.box([0.075, d.trayY - 0.031, trunk - 0.025], [0.03, 0.017, 0.064], steel);
   p.hose(
     [
-      [0.075, d.trayY - 0.055, 0.315],
-      [0.075, d.trayY, 0.299],
+      [0.075, d.trayY - 0.055, trunk],
+      [0.075, d.trayY, trunk - 0.016],
       [0.075, d.trayY, d.trayZ + 0.021],
     ],
     0.007,
     rubber,
   );
   p.box(
-    [0.075, (0.05 + d.trayY) / 2, 0.315],
+    [0.075, (0.05 + d.trayY) / 2, trunk],
     [0.029, d.trayY - 0.05, 0.026],
     steel,
   );
