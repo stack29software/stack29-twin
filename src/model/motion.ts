@@ -1,6 +1,7 @@
 import * as T from "three";
 import { packages } from "./pack";
-import { machine as d, type Variant } from "../config";
+import type { Appearance } from "../sim/quality";
+import { machine as d } from "../config";
 import type { Simulation } from "../sim/engine";
 import {
   Parts,
@@ -238,7 +239,8 @@ function cartonPool(root: T.Group) {
       );
   };
   const [w, h, b] = d.pack;
-  const { group, boxes, fold, select } = packages();
+  const packs = packages();
+  const { group, fold } = packs;
   const pad = new T.InstancedMesh(
     new T.PlaneGeometry((w * 256) / 188, (b * 256) / 188).rotateX(-halfPi),
     shadow,
@@ -248,26 +250,27 @@ function cartonPool(root: T.Group) {
   group.add(pad);
   root.add(group);
   const matrix = new T.Matrix4();
-  const meshes = [boxes, fold, pad];
+  const meshes = [fold, pad];
   for (const mesh of meshes) mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
-  function place(i: number, x: number) {
-    boxes.setMatrixAt(i, matrix.makeTranslation(x, d.surface + h / 2, 0));
+  function place(i: number, x: number, appearance: Appearance) {
+    packs.place(appearance, matrix.makeTranslation(x, d.surface + h / 2, 0));
     pad.setMatrixAt(i, matrix.makeTranslation(x, d.surface + 0.00035, 0));
-    fold.setMatrixAt(
-      i * 2,
-      matrix.makeTranslation(x - w / 2, d.surface + h * 0.8, 0),
-    );
+    const trim = appearance.crushed ? 0.038 : 0;
+    matrix.makeScale(1, 1, 1 - trim / (b - 0.005));
+    matrix.setPosition(x - w / 2, d.surface + h * 0.8, trim / 2);
+    fold.setMatrixAt(i * 2, matrix);
     fold.setMatrixAt(
       i * 2 + 1,
       matrix.makeTranslation(x + w / 2, d.surface + h * 0.8, 0),
     );
   }
   function finish(count: number) {
-    boxes.count = pad.count = count;
+    packs.finish();
+    pad.count = count;
     fold.count = 2 * count;
     for (const mesh of meshes) mesh.instanceMatrix.needsUpdate = true;
   }
-  return { place, finish, select };
+  return { place, finish, begin: packs.begin };
 }
 
 export function motion(root: T.Group, m: Palette) {
@@ -293,22 +296,21 @@ export function motion(root: T.Group, m: Palette) {
   );
   // The simulation has no control-power input. The controller remains powered through Stop.
   indicators[0].emissiveIntensity = 0.48;
-  const leds = [eye(root, 0), eye(root, 1)];
+  const leds = [eye(root, 0), eye(root, 1), eye(root, 2)];
   const debug = guides();
   root.add(debug);
   const pool = cartonPool(root);
-  eye(root, 2).emissiveIntensity = 0;
   const coupling = root.getObjectByName("ENC-01-coupling")!;
   const slide = root.getObjectByName("CY-01-slide")!;
   function update(
     sim: Simulation,
     showBeams: boolean,
-    variant: Variant,
     extended: boolean,
     sample: boolean,
+    travel = sim.displayTravel,
   ) {
     const s = sim.state,
-      t = sim.displayTravel;
+      t = travel;
     skin.material.map!.offset.x = -((t * skin.material.map!.repeat.x) % 1);
     output.rotation.z = drums[1].rotation.z = (-2 * t) / d.driveDiameter;
     drums[0].rotation.z = (-2 * t) / d.returnDiameter;
@@ -324,7 +326,7 @@ export function motion(root: T.Group, m: Palette) {
     debug.visible = showBeams;
     coupling.rotation.z = drums[0].rotation.z;
     slide.position.z = extended ? d.cy.extended : d.cy.home;
-    pool.select(variant);
+    pool.begin(sim.production);
     // A static artwork sample or an empty stroke envelope only affects rendering.
     let count = 0;
     for (let i = 0; i < d.maxProducts; i++) {
@@ -335,7 +337,7 @@ export function motion(root: T.Group, m: Palette) {
       const x = sample ? 0 : Math.max(d.tailX, p.offset + t);
       if (extended && Math.abs(x - d.reject) < (d.opening + d.pack[0]) / 2)
         continue;
-      pool.place(count++, x);
+      pool.place(count++, x, sample ? sim.production.good : p.appearance);
       if (showBeams) {
         wire.visible = true;
         wire.position.set(x, d.surface + d.pack[1] / 2, 0);

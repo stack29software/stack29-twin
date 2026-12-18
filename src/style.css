@@ -494,3 +494,30 @@
     height: 42px;
   }
 }
+
+.twin .inspection figure {
+  margin: 6px 0 12px;
+}
+.twin .inspection canvas {
+  display: block;
+  background: #27323d;
+  width: 100%;
+  height: auto;
+  border-radius: 5px;
+  cursor: default;
+  touch-action: auto;
+}
+.twin .inspection figcaption,
+.twin .inspection small {
+  color: #506071;
+  font-size: 11px;
+}
+.twin .inspection select {
+  min-width: 0;
+  max-width: 100%;
+  flex: 1 1 auto;
+}
+.twin .inspection button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}

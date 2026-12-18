@@ -1,6 +1,7 @@
+import type { Appearance, Production } from "../sim/quality";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
-import { machine as d, type ProductDefinition, type Variant } from "../config";
+import { machine as d, type ProductDefinition } from "../config";
 import { texture } from "./parts";
 
 type C = CanvasRenderingContext2D;
@@ -43,15 +44,17 @@ function barcode(c: C, value: string) {
     "#10151d",
   );
 }
-function trace(c: C, p: ProductDefinition) {
-  type(c, 789, 434, "LOT " + p.batch, "bold 23px monospace", p.artwork);
+function trace(c: C, p: ProductDefinition, batch: string | null) {
+  if (batch)
+    type(c, 789, 434, "LOT " + batch, "bold 23px monospace", p.artwork);
   type(c, 789, 479, "BEST BEFORE", "bold 20px Arial", p.artwork);
   type(c, 789, 511, p.bestBefore, "bold 24px monospace", p.artwork);
   type(c, 789, 568, p.sku, "bold 23px Arial", p.artwork);
 }
-function label(c: C, [u, v]: [number, number]) {
+function label(c: C, [u, v]: readonly [number, number], angle: number) {
   c.save();
   c.translate(u * 1024, v * 624);
+  c.rotate(angle);
   c.fillStyle = "#fffdfa";
   c.fillRect(-84, -55, 168, 110);
   c.strokeStyle = "#163f37";
@@ -159,18 +162,36 @@ function artwork(c: C, p: ProductDefinition) {
   c.fillRect(0, 880, 1024, 115);
   type(c, 65, 958, p.variant + "    /    ORRIVALE", "bold 60px Georgia", ink);
 }
-function print(p: ProductDefinition) {
+function print(p: ProductDefinition, a: Appearance) {
   return texture(1024, 1024, (c) => {
-    artwork(c, p);
-    barcode(c, p.barcode);
-    trace(c, p);
-    label(c, p.label);
+    artwork(
+      c,
+      d.skus.find((item) => item.variant === a.variant)!,
+    );
+    if (a.barcode) barcode(c, a.barcode);
+    trace(c, p, a.batch);
+    if (a.label) label(c, a.label, a.angle);
+    if (a.crushed) {
+      // Split fibres and pressure creases around the collapsed top flap.
+      for (const [path, color, width] of [
+        ["M0 125 L47 81 L36 44 L78 31 L129 0", "#23182899", 9],
+        ["M0 122 L44 78 L34 42 L76 29 L127 0", "#f1dab9", 4],
+        ["M7 174 L86 96 L69 62 L167 3", "#ffe4cd80", 3],
+        ["M43 77 L87 92 L140 73", "#f7e4beaa", 2],
+      ] as const) {
+        c.strokeStyle = color;
+        c.lineWidth = width;
+        c.stroke(new Path2D(path));
+      }
+    }
   });
 }
 
-export function packages() {
+function cartonGeometry(crushed: boolean) {
   const [w, h, b] = d.pack;
-  const geo = new RoundedBoxGeometry(w, h, b, 1, 0.0017);
+  const geo = crushed
+    ? new T.BoxGeometry(w, h, b, 14, 4, 10).toNonIndexed()
+    : new RoundedBoxGeometry(w, h, b, 1, 0.0017);
   const { position, normal, uv } = geo.attributes;
   for (let i = 0; i < position.count; i++) {
     const x = position.getX(i) / w,
@@ -185,14 +206,26 @@ export function packages() {
     else
       uv.setXY(i, 0.5 - z * Math.sign(nx), 1 - (881 + (0.5 - y) * 112) / 1024);
   }
-  const materials = new T.MeshStandardMaterial({
-    map: print(d.skus.find((p) => p.variant === d.sku)!),
-    roughness: 0.58,
-  });
-  const boxes = new T.InstancedMesh(geo, materials, d.maxProducts);
-  boxes.name = "PK";
-  boxes.frustumCulled = false;
-  boxes.castShadow = boxes.receiveShadow = true;
+  if (crushed) {
+    // Bake one local dent once. Keep the nominal support plane and extents.
+    for (let i = 0; i < position.count; i++) {
+      const x = position.getX(i),
+        y = position.getY(i),
+        z = position.getZ(i);
+      const dx = x + w / 2,
+        dz = z + b / 2;
+      const f =
+        Math.max(0, 1 - dx / 0.038 - dz / 0.033) * Math.max(0, y / h + 0.5);
+      position.setXYZ(i, x + 0.013 * f, y - 0.014 * f, z + 0.011 * f);
+    }
+    geo.computeVertexNormals();
+  }
+  return geo;
+}
+export function packages() {
+  const b = d.pack[2];
+  const plain = cartonGeometry(false),
+    damaged = cartonGeometry(true);
   const fold = new T.InstancedMesh(
     new T.BoxGeometry(0.00035, 0.0006, b - 0.005),
     new T.MeshStandardMaterial({ color: 0x443329 }),
@@ -201,13 +234,56 @@ export function packages() {
   fold.frustumCulled = false;
   const group = new T.Group();
   group.name = "Pack line";
-  group.add(boxes, fold);
-  let active = d.sku;
-  function select(variant: Variant) {
-    if (active === variant) return;
-    active = variant;
-    materials.map!.dispose();
-    materials.map = print(d.skus.find((p) => p.variant === variant)!);
+  group.add(fold);
+  type Batch = T.InstancedMesh<T.BufferGeometry, T.MeshStandardMaterial>;
+  const batches = new Map<Appearance, Batch>();
+  let active: Production;
+  function release(mesh: Batch) {
+    group.remove(mesh);
+    mesh.material.map?.dispose();
+    mesh.material.dispose();
+    mesh.dispose();
   }
-  return { group, boxes, fold, select };
+  function clear(mesh: Batch) {
+    mesh.count = 0;
+  }
+  function upload(mesh: Batch) {
+    mesh.visible = mesh.count > 0;
+    if (mesh.visible) mesh.instanceMatrix.needsUpdate = true;
+  }
+  function begin(production: Production) {
+    if (active !== production) {
+      if (batches.size) {
+        batches.forEach(release);
+        batches.clear();
+        plain.dispose();
+        damaged.dispose();
+      }
+      active = production;
+    }
+    batches.forEach(clear);
+  }
+  function place(a: Appearance, matrix: T.Matrix4) {
+    let mesh = batches.get(a);
+    if (!mesh) {
+      const material = new T.MeshStandardMaterial({
+        map: print(active.recipe.expected, a),
+        roughness: 0.58,
+      });
+      mesh = new T.InstancedMesh(
+        a.crushed ? damaged : plain,
+        material,
+        d.maxProducts,
+      );
+      mesh.name = "PK";
+      mesh.frustumCulled = false;
+      mesh.castShadow = mesh.receiveShadow = true;
+      mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+      mesh.count = 0;
+      batches.set(a, mesh);
+      group.add(mesh);
+    }
+    mesh.setMatrixAt(mesh.count++, matrix);
+  }
+  return { group, fold, begin, place, finish: () => batches.forEach(upload) };
 }

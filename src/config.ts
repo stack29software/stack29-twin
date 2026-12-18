@@ -62,6 +62,10 @@ export interface Dimensions {
   stepSeconds: number;
   pack: Point;
   sku: Variant;
+  defectSeed: number;
+  defectRate: number;
+  inspectionMs: number;
+  inspectionTimeoutMs: number;
   visionFraction: number;
   rejectFraction: number;
   triggerFraction: number;
@@ -99,6 +103,10 @@ export const dimensions: Dimensions = {
   stepSeconds: 0.01,
   pack: [0.18, 0.045, 0.11],
   sku: "Original",
+  defectSeed: 2901,
+  defectRate: 0.1,
+  inspectionMs: 120,
+  inspectionTimeoutMs: 3000,
   maxProducts: 8,
   spacing: 0.18,
   feedSeconds: 1.55,
@@ -209,7 +217,7 @@ export function layout(d: Dimensions) {
   const stoppingDistance = (v: number) =>
     (v * v * d.decelerationSeconds) / (2 * maxSpeed);
   const skus = definitions(d.pack);
-  const beams = sensors.map((x) => ({
+  const beams = [...sensors, trigger].map((x) => ({
     x,
     y: surface + d.beamHeight,
     halfSpan: side + rail / 2 - 0.024,
@@ -234,13 +242,6 @@ export function layout(d: Dimensions) {
       half: b.halfSpan,
       axis: "z",
     })),
-    {
-      x: trigger,
-      y: surface + d.beamHeight,
-      z: 0,
-      half: beams[0].halfSpan,
-      axis: "z",
-    },
     {
       x: reject,
       y:

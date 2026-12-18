@@ -1,6 +1,7 @@
 import { localOperator, type OperatorPort } from "./sim/operator";
 import { Simulation } from "./sim/engine";
-import { dimensions, layout, machine } from "./config";
+import type { InspectionRequest } from "./sim/inspection";
+import { dimensions, layout, machine, type Variant } from "./config";
 
 export const views = [
   "Overview",
@@ -18,7 +19,27 @@ export class Runtime {
   readonly sim: Simulation;
   readonly operator: OperatorPort;
   beams = false;
-  variant = machine.sku;
+  preview: HTMLCanvasElement | null = null;
+  capture?: InspectionRequest;
+  captured?: InspectionRequest;
+  setPreview = (canvas: HTMLCanvasElement | null) => {
+    this.preview = canvas;
+    this.clearImage();
+  };
+  clearImage() {
+    this.capture = this.captured = undefined;
+    this.preview
+      ?.getContext("2d")
+      ?.clearRect(0, 0, this.preview.width, this.preview.height);
+  }
+  changeRecipe(variant: Variant) {
+    const paused = this.sim.status === "Paused";
+    this.extended = false;
+    this.clearImage();
+    this.sim.reset(variant);
+    this.last = performance.now();
+    if (paused) this.sim.pause();
+  }
   extended = false;
   view: View = "Overview";
   preset?: (name: View) => void;
@@ -40,6 +61,9 @@ export class Runtime {
       stress ? layout({ ...dimensions, feedSeconds: 0.1 }) : machine,
     );
     this.operator = localOperator(this.sim);
+    this.sim.inspection.onAcquire = (request) => {
+      if (this.preview) this.capture = request;
+    };
     if (this.reduce.matches) this.sim.pause();
   }
   get microseconds() {
@@ -47,8 +71,8 @@ export class Runtime {
   }
   reset() {
     this.clearPreview();
-    this.variant = machine.sku;
-    this.sim.reset();
+    this.clearImage();
+    this.sim.reset(machine.sku);
     if (this.reduce.matches) this.sim.pause();
     this.last = performance.now();
     this.beams = false;
@@ -76,6 +100,7 @@ export class Runtime {
         this.cost += performance.now() - t;
       }
       if (
+        this.capture ||
         before !== sim.displayTravel ||
         green !== o.StackLight_Green ||
         amber !== o.StackLight_Amber ||

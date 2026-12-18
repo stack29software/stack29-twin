@@ -1,3 +1,4 @@
+import type { Production, Appearance } from "./quality.ts";
 import type { Layout } from "../config.ts";
 
 export interface Product {
@@ -7,6 +8,9 @@ export interface Product {
   previousX: number;
   offset: number;
   gap: number | null;
+  appearance: Appearance;
+  triggerTime: number | null;
+  captureTravel: number;
 }
 
 export class Feeder {
@@ -17,7 +21,10 @@ export class Feeder {
   lastFeed = 0;
   private serial = 0;
   private d: Layout;
-  constructor(d: Layout) {
+  private readonly production: Production;
+  private readonly spare: Product[] = [];
+  constructor(d: Layout, production: Production) {
+    this.production = production;
     this.d = d;
     // Ordered downstream to upstream. Original PK identifiers follow the model.
     for (const p of d.parcels) this.add(0, p.center[0], 0);
@@ -25,14 +32,16 @@ export class Feeder {
     this.advance(0);
   }
   private add(kind: number, x: number, travel: number) {
-    this.products.push({
-      id: ++this.serial,
-      kind,
-      x,
-      previousX: x,
-      offset: x - travel,
-      gap: null,
-    });
+    const pack = this.spare.pop() ?? ({} as Product);
+    pack.id = ++this.serial;
+    pack.kind = kind;
+    pack.x = pack.previousX = x;
+    pack.offset = x - travel;
+    pack.gap = null;
+    pack.appearance = this.production.take();
+    pack.triggerTime = null;
+    pack.captureTravel = Infinity;
+    this.products.push(pack);
     this.introduced++;
   }
   private half(kind: number) {
@@ -51,7 +60,7 @@ export class Feeder {
   }
   discharge() {
     while (this.products.length && this.products[0].x >= this.d.end) {
-      this.products.shift();
+      this.spare.push(this.products.shift()!);
       this.discharged++;
     }
     if (this.products.length) this.products[0].gap = null;

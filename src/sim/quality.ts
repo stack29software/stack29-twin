@@ -1,0 +1,109 @@
+import type { Layout, ProductDefinition, Variant } from "../config.ts";
+
+export const defects = [
+  "Missing label",
+  "Misaligned label",
+  "Missing barcode",
+  "Incorrect barcode",
+  "Incorrect variant",
+  "Missing batch",
+  "Crushed corner",
+] as const;
+export type Defect = (typeof defects)[number];
+export type Condition = Defect | "Good";
+export interface Recipe {
+  readonly id: string;
+  readonly expected: ProductDefinition;
+  readonly labelTolerance: number; // metres on the top face
+  readonly angleTolerance: number; // radians
+}
+export interface Appearance {
+  readonly variant: Variant;
+  readonly barcode: string | null;
+  readonly batch: string | null;
+  readonly label: readonly [number, number] | null;
+  readonly angle: number;
+  readonly crushed: boolean;
+}
+
+export function recipeFor(d: Layout, variant: Variant): Recipe {
+  const expected = d.skus.find((p) => p.variant === variant);
+  if (!expected) throw Error("Unknown production recipe");
+  return {
+    id: expected.sku,
+    expected,
+    labelTolerance: 0.003,
+    angleTolerance: 0.06,
+  };
+}
+
+// Physical print and shape data are shared by all identical packs in a run.
+// Neither the forced condition nor an answer key travels with an inspection.
+function appearance(
+  d: Layout,
+  recipe: Recipe,
+  condition: Condition,
+): Appearance {
+  const p = recipe.expected;
+  const other = d.skus[(d.skus.indexOf(p) + 1) % d.skus.length];
+  const shifted = condition === "Misaligned label";
+  return {
+    variant: condition === "Incorrect variant" ? other.variant : p.variant,
+    barcode:
+      condition === "Missing barcode"
+        ? null
+        : condition === "Incorrect barcode"
+          ? "81972"
+          : p.barcode,
+    batch: condition === "Missing batch" ? null : p.batch,
+    label:
+      condition === "Missing label"
+        ? null
+        : shifted
+          ? [p.label[0] - 0.116, p.label[1] + 0.044]
+          : p.label,
+    angle: shifted ? -0.24 : 0,
+    crushed: condition === "Crushed corner",
+  };
+}
+
+export class Production {
+  readonly recipe: Recipe;
+  readonly good: Appearance;
+  private readonly prints = new Map<Condition, Appearance>();
+  private seed: number;
+  random = true;
+  probability: number;
+  next: Condition | null = null;
+  // Relative weights, independent of the overall probability.
+  readonly weights = defects.map(() => 1);
+  constructor(d: Layout, variant = d.sku) {
+    this.recipe = recipeFor(d, variant);
+    this.seed = d.defectSeed >>> 0;
+    this.probability = d.defectRate;
+    this.good = appearance(d, this.recipe, "Good");
+    this.prints.set("Good", this.good);
+    for (const defect of defects)
+      this.prints.set(defect, appearance(d, this.recipe, defect));
+  }
+  reset(seed: number) {
+    this.seed = seed >>> 0;
+    this.next = null;
+  }
+  private draw() {
+    this.seed = (Math.imul(this.seed, 1664525) + 1013904223) >>> 0;
+    return this.seed / 4294967296;
+  }
+  take() {
+    const forced = this.next;
+    this.next = null;
+    if (forced) return this.prints.get(forced)!;
+    if (!this.random || this.draw() >= this.probability) return this.good;
+    let pick = this.draw() * this.weights.reduce((a, b) => a + b, 0);
+    for (let i = 0; i < defects.length; i++) {
+      pick -= this.weights[i];
+      if (pick < 0) return this.prints.get(defects[i])!;
+    }
+    return this.good;
+  }
+}

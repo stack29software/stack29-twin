@@ -78,8 +78,18 @@ test("only signals and operator requests cross the controller boundary", () => {
     "Drive_ActualSpeed",
     "Drive_Ready",
     "Drive_Running",
+    "Inspection_Busy",
+    "Inspection_CorrelationId",
+    "Inspection_Error",
+    "Inspection_Failed",
+    "Inspection_Passed",
+    "Inspection_ResultAvailable",
+    "Inspection_Status",
+    "Inspection_Trigger",
+    "Inspection_TriggerId",
     "PE01_Detected",
     "PE02_Detected",
+    "PE03_Detected",
   ]);
   assert.deepEqual(Object.keys(request).sort(), ["command", "speed"]);
   assert.ok(sim.state.mechanical.speed < machine.speed);
@@ -227,7 +237,7 @@ test("accelerated 5000-carton run conserves identity, spacing, detections and di
     discharged = 0;
   const queue = s.products.map((p) => p.id);
   const seen = new Set(queue);
-  const captured = [new Set(), new Set()];
+  const captured = s.sensors.map(() => new Set());
   for (let k = 0; k < 1400000; k++) {
     const first = s.products[0]?.id;
     sim.advance(0.01);
@@ -253,12 +263,12 @@ test("accelerated 5000-carton run conserves identity, spacing, detections and di
       )
         assert.fail("identity or clearance");
     }
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < s.sensors.length; i++) {
       const eye = s.sensors[i];
       if (eye.rising) {
         const p = s.products.find(
           (p) =>
-            Math.abs(p.x - machine.sensors[i]) <=
+            Math.abs(p.x - machine.beams[i].x) <=
             machine.productSizes[p.kind][0] / 2 + machine.beamRadius,
         );
         assert.ok(p && !captured[i].has(p.id));
@@ -271,12 +281,15 @@ test("accelerated 5000-carton run conserves identity, spacing, detections and di
   assert.equal(s.active, 0);
   assert.deepEqual(
     s.sensors.map((e) => e.count),
-    [5000 - machine.parcels.length, 5000],
+    [5000 - machine.parcels.length, 5000, 5001 - machine.parcels.length],
   );
   assert.deepEqual(
     captured.map((set) => set.size),
-    [5000 - machine.parcels.length, 5000],
+    [5000 - machine.parcels.length, 5000, 5001 - machine.parcels.length],
   );
+  assert.equal(sim.inspection.completed, s.sensors[2].count);
+  assert.equal(sim.inspection.history.length, 20);
+  assert.equal(sim.inspection.busy, 0);
   near(s.mechanical.travel, s.time * machine.speed, 1e-6);
   console.log(
     "Simulated seconds",

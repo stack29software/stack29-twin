@@ -1,5 +1,7 @@
+import { Inspections, type InspectionProvider } from "./inspection.ts";
+import { Production } from "./quality.ts";
 import { ProcessHistory } from "./operator.ts";
-import { machine, type Layout } from "../config.ts";
+import { machine, type Layout, type Variant } from "../config.ts";
 import {
   localController,
   type Controller,
@@ -22,6 +24,7 @@ export interface MachineState {
   products: Product[];
   introduced: number;
   discharged: number;
+  rejected: number;
   active: number;
   perMinute: number;
 }
@@ -30,16 +33,36 @@ function initial(
   d: Layout,
   feeder: Feeder,
   controller: Controller,
+  armCamera: (product: Product, time: number, entry: number) => void,
 ): MachineState {
   const mechanical = mechanics(d, d.speed);
   const sensors = d.beams.map((_, i) => {
     const s = sensor();
-    sample(d, i, s, feeder.products, 0, 0, true);
+    sample(
+      d,
+      i,
+      s,
+      feeder.products,
+      0,
+      0,
+      true,
+      i === 2 ? armCamera : undefined,
+    );
     return s;
   });
-  const inputs = {
+  const inputs: ControllerInputs = {
     PE01_Detected: sensors[0].detected,
     PE02_Detected: sensors[1].detected,
+    PE03_Detected: sensors[2].detected,
+    Inspection_Trigger: false,
+    Inspection_TriggerId: 0,
+    Inspection_Busy: false,
+    Inspection_ResultAvailable: false,
+    Inspection_Passed: false,
+    Inspection_Failed: false,
+    Inspection_Error: false,
+    Inspection_CorrelationId: 0,
+    Inspection_Status: null,
     Drive_Ready: true,
     Drive_Running: d.speed > 0,
     Drive_ActualSpeed: d.speed,
@@ -66,6 +89,7 @@ function initial(
     products: feeder.products,
     introduced: feeder.introduced,
     discharged: 0,
+    rejected: 0, // No physical diversion in Phase 1D.
     active: feeder.products.length,
     perMinute: 0,
   };
@@ -74,6 +98,8 @@ function initial(
 export class Simulation {
   readonly config: Layout;
   history: ProcessHistory;
+  production: Production;
+  readonly inspection: Inspections;
   acceptedHz: number;
   private clearProduction = false;
   private ack: number | null = null;
@@ -87,7 +113,11 @@ export class Simulation {
   multiplier = 1;
   requests: OperatorRequests;
   state: MachineState;
-  constructor(d: Layout = machine, controller: Controller = localController) {
+  constructor(
+    d: Layout = machine,
+    controller: Controller = localController,
+    provider?: InspectionProvider,
+  ) {
     if (!(
       d.stepSeconds > 0 &&
       d.maxSpeed > 0 &&
@@ -101,8 +131,15 @@ export class Simulation {
     this.config = d;
     this.controller = controller;
     this.requests = { command: null, speed: d.speed };
-    this.feeder = new Feeder(d);
-    this.state = initial(d, this.feeder, controller);
+    this.production = new Production(d);
+    this.feeder = new Feeder(d, this.production);
+    this.inspection = new Inspections(
+      d.inspectionMs,
+      d.inspectionTimeoutMs,
+      (id) => this.feeder.products.find((p) => p.id === id)?.appearance,
+      provider,
+    );
+    this.state = initial(d, this.feeder, controller, this.armCamera);
     this.history = new ProcessHistory(this.state.inputs);
     this.history.scan(this.state.inputs, this.state.mechanical, 0, 0);
     this.acceptedHz = d.defaultHz;
@@ -163,13 +200,26 @@ export class Simulation {
     if (!Number.isFinite(speed)) throw Error("Invalid speed");
     this.requests.speed = Math.max(0, Math.min(this.config.maxSpeed, speed));
   }
-  reset() {
+  reset(variant: Variant = this.production.recipe.expected.variant) {
+    this.inspection.reset();
+    const old = this.production;
+    if (old.recipe.expected.variant !== variant) {
+      this.production = new Production(this.config, variant);
+      this.production.random = old.random;
+      this.production.probability = old.probability;
+    }
+    this.production.reset(this.config.defectSeed);
     this.tick = this.epoch = this.accumulator = 0;
     this.paused = false;
     this.multiplier = 1;
     this.requests = { command: null, speed: this.config.speed };
-    this.feeder = new Feeder(this.config);
-    this.state = initial(this.config, this.feeder, this.controller);
+    this.feeder = new Feeder(this.config, this.production);
+    this.state = initial(
+      this.config,
+      this.feeder,
+      this.controller,
+      this.armCamera,
+    );
     this.history = new ProcessHistory(this.state.inputs);
     this.history.scan(this.state.inputs, this.state.mechanical, 0, 0);
     this.acceptedHz = this.config.defaultHz;
@@ -196,6 +246,13 @@ export class Simulation {
     this.publishCounts();
     return ok;
   }
+  // Temporary PE-03 positioning. Start the distance at the swept leading
+  // edge, then consume actual belt displacement to the optical centre.
+  private readonly armCamera = (p: Product, time: number, entry: number) => {
+    const atEdge = entry - p.offset;
+    p.triggerTime = time;
+    p.captureTravel = atEdge + (this.config.vision.x - entry);
+  };
   private scan() {
     const d = this.config,
       s = this.state,
@@ -226,7 +283,26 @@ export class Simulation {
         s.products,
         m.travel - m.previousTravel,
         s.time,
+        false,
+        i === 2 ? this.armCamera : undefined,
       );
+    s.inputs.PE03_Detected = s.sensors[2].detected || s.sensors[2].rising;
+    s.inputs.Inspection_Trigger = false;
+    s.inputs.Inspection_TriggerId = 0;
+    for (const p of s.products) {
+      if (p.triggerTime === null || m.travel + 1e-10 < p.captureTravel)
+        continue;
+      s.inputs.Inspection_Trigger = true;
+      s.inputs.Inspection_TriggerId = p.id;
+      this.inspection.acquire(
+        p.id,
+        this.production.recipe,
+        p.triggerTime,
+        s.time,
+      );
+      p.triggerTime = null;
+    }
+    this.inspection.advance(s.time, s.inputs);
     this.feeder.discharge();
     this.feeder.feed(s.time, m.travel, m.speed);
     this.publishCounts();

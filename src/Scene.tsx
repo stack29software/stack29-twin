@@ -1,5 +1,5 @@
 import { PanelFace, panelCenter, outward } from "./PanelFace";
-import { Vector3, Quaternion, Matrix4 } from "three";
+import { Vector3, Vector4, Quaternion, Matrix4 } from "three";
 import type { Runtime, View } from "./runtime";
 import {
   useEffect,
@@ -106,7 +106,6 @@ export function Scene({
         model.update(
           runtime.sim,
           runtime.beams,
-          runtime.variant,
           runtime.extended,
           runtime.sample,
         );
@@ -115,6 +114,68 @@ export function Scene({
       }),
     [runtime, model, invalidate],
   );
+  const vision = useMemo(() => {
+    const aspect = 4 / 3;
+    const fov =
+      (360 / Math.PI) *
+      Math.atan(
+        (Math.tan((d.verticalFov * Math.PI) / 360) * d.vision.aspect) / aspect,
+      );
+    return {
+      camera: new PerspectiveCamera(fov, aspect, 0.01, 2),
+      viewport: new Vector4(),
+    };
+  }, []);
+  // Copy just the acquisition frame directly from the existing drawing buffer.
+  // R3F draws the visitor view immediately afterwards, before presentation.
+  useFrame(({ gl, scene }) => {
+    const request = runtime.capture;
+    if (!request) return;
+    runtime.capture = undefined;
+    const canvas = runtime.preview,
+      sim = runtime.sim;
+    const pack = sim.state.products.find((p) => p.id === request.correlationId);
+    if (!canvas || !pack) return;
+    const lens = model.root.getObjectByName("CAM-01-optical-axis")!;
+    lens.getWorldPosition(vision.camera.position);
+    lens.getWorldQuaternion(vision.camera.quaternion);
+    const buffer = gl.domElement;
+    const scale = Math.min(
+      1,
+      buffer.width / canvas.width,
+      buffer.height / canvas.height,
+    );
+    const w = Math.floor(canvas.width * scale),
+      h = Math.floor(canvas.height * scale);
+    if (!w || !h) return;
+    const ratio = gl.getPixelRatio();
+    gl.getViewport(vision.viewport);
+    try {
+      // Replay the precise belt pose, excluding debug overlays and interpolation.
+      model.update(sim, false, false, false, d.vision.x - pack.offset);
+      sun.current.shadow.needsUpdate = true;
+      gl.setViewport(0, 0, w / ratio, h / ratio);
+      gl.render(scene, vision.camera);
+      canvas
+        .getContext("2d")!
+        .drawImage(
+          buffer,
+          0,
+          buffer.height - h,
+          w,
+          h,
+          0,
+          0,
+          canvas.width,
+          canvas.height,
+        );
+      runtime.captured = request;
+    } finally {
+      gl.setViewport(vision.viewport);
+      model.update(sim, runtime.beams, runtime.extended, runtime.sample);
+      sun.current.shadow.needsUpdate = true;
+    }
+  });
   const saved = useRef<{
     position: Vector3;
     target: Vector3;

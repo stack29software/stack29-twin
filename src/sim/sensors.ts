@@ -32,6 +32,7 @@ export function sample(
   delta: number,
   time: number,
   initial = false,
+  onEntry?: (p: Product, time: number, entry: number) => void,
 ) {
   const beam = d.beams[index];
   s.previous = s.detected;
@@ -53,6 +54,7 @@ export function sample(
       s.lastActivation = initial
         ? 0
         : time - (d.stepSeconds * (p.x - entry)) / delta;
+      onEntry?.(p, s.lastActivation, entry);
       if (!initial) {
         s.rising = true;
         s.count++;

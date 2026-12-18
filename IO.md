@@ -32,4 +32,6 @@ Production counts PE-01 and PE-02 rising edges. PE-02 detects cartons before phy
 
 The alarm history holds up to 32 VFD fault events with simulation timestamps for onset, acknowledgement and return to normal. Acknowledgement never clears the underlying condition or requests a restart. The normal demo creates no alarm events.
 
-PE-03 (camera trigger), PE-04 (chute confirmation) and PE-05 (bin full) have physical mounts and debug paths only. ENC-01 rotation, CAM-01, LT-01, CY-01, CY-01A/B, SV-01, PS-01 and GS-01 add no signals to the current PLC-01 process image. All live packs still pass PE-02.
+PE03_Detected uses the same swept detection and latch as PE01_Detected. Inspection_Trigger and Inspection_TriggerId identify a one-scan acquisition pulse at CAM-01. Inspection_Busy indicates outstanding requests. Inspection_ResultAvailable publishes one completion per scan with Inspection_CorrelationId (pack ID), Inspection_Status and exactly one of Inspection_Passed, Inspection_Failed or Inspection_Error. No read, Timeout and Error set the error flag. With no completion the status is Pending while busy and null otherwise. The controller receives no appearance or position data.
+
+PE-04 (chute confirmation) and PE-05 (bin full) have physical mounts and debug paths only. ENC-01 rotation, CAM-01, LT-01, CY-01, CY-01A/B, SV-01, PS-01 and GS-01 add no signals to the current PLC-01 process image. All live packs still pass PE-02.

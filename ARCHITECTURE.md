@@ -10,7 +10,7 @@ The Vite entry in `src/main.tsx` mounts the React component in `src/DigitalTwin.
 
 - `src/config.ts` derives mounting coordinates from one design configuration. Change these before constructing the scene.
 - `src/model/parts.ts` builds local geometry, projects surface grain in metres, merges static geometry by finish within an assembly and instances hex heads. Material instances and generated maps are shared. Small lettering and hazard markings use local canvas maps.
-- `src/model/conveyor.ts` builds the frame, guided belt, roller wraps, glands and photoeye pairs. `src/model/equipment.ts` builds the drive and cabinet. `src/model/cell.ts` adds the inspection and rejection equipment. `src/model/pack.ts` composes one shared artwork atlas for the active SKU and disposes it on replacement.
+- `src/model/conveyor.ts` builds the frame, guided belt, roller wraps, glands and photoeye pairs. `src/model/equipment.ts` builds the drive and cabinet. `src/model/cell.ts` adds the inspection and rejection equipment. `src/model/pack.ts` lazily caches at most eight instanced print batches per recipe. Packs share intact or crushed geometry. Changing recipes releases the old batches.
 - `src/model/studio.ts` builds the installation, environment and floor. Floor occlusion remains static. `src/model/motion.ts` unwraps a continuous belt, rotates shaft and roller groups about their local axes, updates instanced pack transforms and clips moving contact pads to the carrying run. Dynamic shadows refresh with travel. Stationary views retain the cached map.
 - The model is memoised across UI updates. The scene releases generated maps, meshes and materials on unmount. Quality changes refresh the shadow map without rebuilding the equipment.
 
@@ -36,4 +36,8 @@ For a future external controller, put communication behind the port and replace 
 
 ## Inspection boundary
 
-The developer inspection view uses the primary camera at CAM-01. Preview transforms stay outside simulation state. Future providers will deliver associated inspection results, initially simulated and later derived solely from rendered images in a separate container. The PLC will receive defined results, encoder feedback and sensor events. Product coordinates and hidden defect state remain private. Missing or failed inspections must remain distinguishable from a pass.
+PE-03 arms a pack on its swept leading edge. Accumulated travel from that edge positions the centre at CAM-01, independent of the drive ramp. Initial packs already past PE-03 are skipped. Encoder tracking remains deferred.
+
+The recipe supplies the SKU, print, dimensions, 3 mm position tolerance and 0.06 radian angle tolerance. Only the simulated provider reads pack appearance at acquisition. Requests contain identifiers, timing, recipe and an optional image for a future image-only provider. Replies are correlated by request identity and pack ID, checked against the simulation deadline and counted once. Only the last 20 completions are retained. A run reset invalidates outstanding callbacks.
+
+When enabled, the diagnostic preview renders a single overhead view at the captured belt pose before the main frame. It copies the drawing buffer directly to one 640 × 480 canvas, scaling from the available viewport on small displays. The preview does not participate in decisions.

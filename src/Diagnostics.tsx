@@ -1,4 +1,5 @@
 import { useEffect, useReducer, useState, type ReactNode } from "react";
+import { defects, type Defect, type Condition } from "./sim/quality";
 import { views, type View, type Runtime } from "./runtime";
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
@@ -19,6 +20,21 @@ export function Diagnostics({
 }) {
   const [, redraw] = useReducer((n) => n + 1, 0);
   const [notice, setNotice] = useState("");
+  const [preview, setPreview] = useState(false);
+  const [defect, setDefect] = useState<Defect>(defects[0]);
+  const [inserted, setInserted] = useState("");
+  const inspection = runtime.sim.inspection,
+    production = runtime.sim.production;
+  const recipe = production.recipe;
+  const recent = inspection.history[0],
+    counts = inspection.counts;
+  const shot = runtime.captured;
+  const pictured = shot && inspection.history.find((v) => v.id === shot.id);
+  function generate(condition: Condition) {
+    production.next = condition;
+    const ok = sim.introduce();
+    setInserted(ok ? "PK-" + s.products.at(-1)!.id + " · " + condition : "");
+  }
   useEffect(() => {
     const timer = window.setInterval(redraw, 200);
     return () => clearInterval(timer);
@@ -57,24 +73,6 @@ export function Diagnostics({
           </select>
         </label>
         <label>
-          Pack
-          <select
-            value={runtime.variant}
-            onChange={(e) =>
-              run(
-                () =>
-                  (runtime.variant = d.skus[e.target.selectedIndex].variant),
-              )
-            }
-          >
-            {d.skus.map((p) => (
-              <option key={p.sku} value={p.variant}>
-                {p.sku} · {p.variant}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
           CY-01
           <select
             value={runtime.extended ? "Extended" : "Retracted"}
@@ -92,6 +90,186 @@ export function Diagnostics({
         {(runtime.extended || runtime.sample) && (
           <small>Static preview · Resume to restore live products</small>
         )}
+      </section>
+      <section className="inspection">
+        <h2>
+          Inspection <span>Simulated</span>
+        </h2>
+        <label>
+          Recipe
+          <select
+            value={recipe.expected.variant}
+            onChange={(e) =>
+              run(() => {
+                runtime.changeRecipe(d.skus[e.target.selectedIndex].variant);
+                setInserted("");
+              })
+            }
+          >
+            {d.skus.map((p) => (
+              <option key={p.sku} value={p.variant}>
+                {p.sku} · {p.variant}
+              </option>
+            ))}
+          </select>
+        </label>
+        <small>Changing recipe restarts the run.</small>
+        <label>
+          <input
+            type="checkbox"
+            checked={preview}
+            onChange={(e) => setPreview(e.target.checked)}
+          />
+          Camera preview
+        </label>
+        {preview && (
+          <figure>
+            <canvas
+              ref={runtime.setPreview}
+              width={640}
+              height={480}
+              aria-label="Latest CAM-01 acquisition"
+            />
+            <figcaption>
+              {shot
+                ? "CAM-01 · #" +
+                  shot.id +
+                  " · " +
+                  shot.productRef +
+                  " · " +
+                  (pictured?.status ?? "Pending")
+                : "Waiting for the next acquisition"}
+            </figcaption>
+          </figure>
+        )}
+        <Row label="Last acquisition">
+          {inspection.latest
+            ? "#" + inspection.latest.id + " · " + inspection.latest.productRef
+            : "—"}
+        </Row>
+        <Row label="Latest result">
+          {recent
+            ? "#" +
+              recent.id +
+              " · " +
+              recent.productRef +
+              " · " +
+              recent.status
+            : inspection.latest
+              ? "#" + inspection.latest.id + " · Pending"
+              : "—"}
+        </Row>
+        <Row label="Detected">{recent?.defect ?? "—"}</Row>
+        <Row label="Processing">
+          {recent ? recent.processingMs + " ms" : "—"}
+        </Row>
+        {recent && recent.status !== "Pass" && (
+          <small>
+            {recent.expected} → {recent.observed}
+          </small>
+        )}
+        <Row label="Total / pending">
+          {inspection.total} / {inspection.busy}
+        </Row>
+        <Row label="Passed / failed">
+          {counts.Pass} / {counts.Fail}
+        </Row>
+        <Row label="No read / timeout / error">
+          {counts["No read"]} / {counts.Timeout} / {counts.Error}
+        </Row>
+        <Row label="Failed / completed">
+          {inspection.failurePercent.toFixed(1)}%
+        </Row>
+        <details>
+          <summary>Recent results · {inspection.history.length} / 20</summary>
+          {inspection.history.map((v) => (
+            <div key={v.id} className="eye">
+              <Row label={"#" + v.id + " · " + v.productRef}>
+                {v.status} · {v.processingMs} ms
+              </Row>
+              <small>
+                {v.defect ?? v.observed}
+                {v.defect ? " · " + v.expected + " → " + v.observed : ""}
+              </small>
+            </div>
+          ))}
+        </details>
+        <label>
+          <input
+            type="checkbox"
+            checked={production.random}
+            onChange={(e) => run(() => (production.random = e.target.checked))}
+          />
+          Random defects
+        </label>
+        <label className="reading">
+          Defect rate{" "}
+          <output>{Math.round(production.probability * 100)}%</output>
+          <input
+            type="range"
+            min={0}
+            max={100}
+            value={Math.round(production.probability * 100)}
+            disabled={!production.random}
+            onChange={(e) =>
+              run(() => (production.probability = e.target.valueAsNumber / 100))
+            }
+          />
+        </label>
+        <label>
+          Next defect
+          <select
+            value={defect}
+            onChange={(e) => setDefect(e.target.value as Defect)}
+          >
+            {defects.map((v) => (
+              <option key={v}>{v}</option>
+            ))}
+          </select>
+        </label>
+        <div className="diagButtons">
+          <button
+            disabled={!!production.next}
+            onClick={() => run(() => generate(defect))}
+          >
+            Add defective
+          </button>
+          <button
+            disabled={!!production.next}
+            onClick={() => run(() => generate("Good"))}
+          >
+            Add good
+          </button>
+        </div>
+        <small role="status">
+          {production.next
+            ? "Queued for next feed · " + production.next
+            : inserted}
+        </small>
+        <label className="reading">
+          Latency <output>{inspection.latencyMs} ms</output>
+          <input
+            type="range"
+            min={0}
+            max={4000}
+            step={10}
+            value={inspection.latencyMs}
+            onChange={(e) =>
+              run(() => (inspection.latencyMs = e.target.valueAsNumber))
+            }
+          />
+        </label>
+        <button
+          className="wide"
+          onClick={() =>
+            run(() => {
+              inspection.resetStats();
+              runtime.clearImage();
+            })
+          }
+        >
+          Reset inspection statistics
+        </button>
       </section>
       <section>
         <h2>Machine commands</h2>
@@ -183,6 +361,7 @@ export function Diagnostics({
           onClick={() =>
             run(() => {
               runtime.reset();
+              setInserted("");
               setNotice("");
             })
           }
@@ -224,6 +403,7 @@ export function Diagnostics({
         <Row label="In / out / active">
           {s.introduced} / {s.discharged} / {s.active}
         </Row>
+        <Row label="Physically rejected">{s.rejected}</Row>
         <Row label="Feed interval">{d.feedSeconds.toFixed(2)} s</Row>
         <Row label="Throughput">{s.perMinute.toFixed(1)} cartons/min</Row>
         <details>

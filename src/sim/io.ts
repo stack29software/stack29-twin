@@ -1,3 +1,4 @@
+import type { InspectionStatus } from "./inspection.ts";
 export interface OperatorRequests {
   command: "start" | "stop" | "reset" | null;
   speed: number;
@@ -5,6 +6,16 @@ export interface OperatorRequests {
 export interface ControllerInputs {
   PE01_Detected: boolean;
   PE02_Detected: boolean;
+  PE03_Detected: boolean;
+  Inspection_Trigger: boolean;
+  Inspection_TriggerId: number;
+  Inspection_Busy: boolean;
+  Inspection_ResultAvailable: boolean;
+  Inspection_Passed: boolean;
+  Inspection_Failed: boolean;
+  Inspection_Error: boolean;
+  Inspection_CorrelationId: number;
+  Inspection_Status: InspectionStatus | null;
   Drive_Ready: boolean;
   Drive_Running: boolean;
   Drive_ActualSpeed: number;
