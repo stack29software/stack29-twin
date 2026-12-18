@@ -1,0 +1,251 @@
+import { Component, useEffect, useRef, useState, type ReactNode } from "react";
+
+import { Canvas } from "@react-three/fiber";
+import { Scene, type Navigation } from "./Scene";
+import { dimensions, presets, type Quality } from "./config";
+import "@fontsource-variable/inter/index.css";
+import "./style.css";
+
+const paths = {
+  settings:
+    "M3 7h4m4 0h10M3 17h10m4 0h4 M11 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0 M17 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0",
+  down: "m6 9 6 6 6-6",
+  minus: "M5 12h14",
+  plus: "M5 12h14M12 5v14",
+  reset: "M3 10a9 9 0 1 1 2 8M3 4v6h6",
+  expand: "M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5",
+  shrink: "M4 9h5V4m6 0v5h5M4 15h5v5m6 0v-5h5",
+  help: "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9a3 3 0 1 1 4.5 2.6C12 12.5 12 13 12 14M12 17h.01",
+  check: "m5 12 4 4L19 6",
+};
+function Icon({ name }: { name: keyof typeof paths }) {
+  return (
+    <svg
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <path d={paths[name]} />
+    </svg>
+  );
+}
+
+class WebGLBoundary extends Component<
+  { children: ReactNode },
+  { failed: boolean }
+> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    if (this.state.failed)
+      return (
+        <section className="fallback" role="alert">
+          <h2>3D view unavailable</h2>
+          <p>
+            Enable hardware acceleration or open this page in a WebGL 2 browser.
+            The preview includes three cartons, two photoelectric sensors, a
+            geared drive and a freestanding control cabinet.
+          </p>
+          <button onClick={() => location.reload()}>Retry 3D view</button>
+        </section>
+      );
+    return this.props.children;
+  }
+}
+
+const params = new URLSearchParams(location.search);
+const initial = params.get("quality");
+const levels = Object.keys(presets) as Quality[];
+const mm = (n: number) => Math.round(n * 1000).toLocaleString("en-GB") + " mm";
+export function DigitalTwin() {
+  const [quality, setQuality] = useState<Quality>(
+    initial === "high" || initial === "low" ? initial : "medium",
+  );
+  const [panel, setPanel] = useState<"quality" | "help" | null>(null);
+  const [stats, setStats] = useState<HTMLElement | null>(null);
+  const [exploring, setExploring] = useState(false);
+  const [full, setFull] = useState(false);
+  const [lost, setLost] = useState(false);
+  const nav = useRef<Navigation>(null);
+  const container = useRef<HTMLElement>(null);
+  const menus = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    function close(e: PointerEvent) {
+      if (!menus.current?.contains(e.target as Node)) setPanel(null);
+    }
+    function escape(e: KeyboardEvent) {
+      if (e.key === "Escape") setPanel(null);
+    }
+    function fullscreen() {
+      setFull(!!document.fullscreenElement);
+    }
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("keydown", escape);
+    document.addEventListener("fullscreenchange", fullscreen);
+    return () => {
+      document.removeEventListener("pointerdown", close);
+      document.removeEventListener("keydown", escape);
+      document.removeEventListener("fullscreenchange", fullscreen);
+    };
+  }, []);
+  return (
+    <main className="twin" ref={container}>
+      <WebGLBoundary>
+        <Canvas
+          flat
+          shadows
+          frameloop="demand"
+          camera={{ fov: 31, near: 0.025, far: 55 }}
+          dpr={[0.75, presets[quality].dpr]}
+          gl={{ antialias: true, alpha: false }}
+          onCreated={({ gl }) =>
+            gl.domElement.addEventListener("webglcontextlost", () =>
+              setLost(true),
+            )
+          }
+          aria-label="Static 3D conveyor installation. Drag to orbit, pinch or scroll to zoom."
+        >
+          <Scene
+            exploring={setExploring}
+            quality={quality}
+            nav={nav}
+            stats={stats}
+          />
+        </Canvas>
+      </WebGLBoundary>
+      {lost && (
+        <section className="fallback" role="alert">
+          Graphics context lost.{" "}
+          <button onClick={() => location.reload()}>Reload view</button>
+        </section>
+      )}
+      <header>
+        <div className={exploring ? "brand hidden" : "brand"}>
+          <svg viewBox="0 0 36 36" width="35" height="35" aria-hidden>
+            <path
+              fill="#f15a24"
+              d="M1 9 18 1l17 8-17 8zM1 14l17 8 17-8v6l-17 8-17-8zM1 24l17 8 17-8v5l-17 8-17-8z"
+              transform="scale(1 .95)"
+            />
+          </svg>
+          Stack29<span>Digital twin</span>
+        </div>
+        <div className="menus" ref={menus}>
+          <button
+            className="surface quality"
+            aria-expanded={panel === "quality"}
+            aria-label={"Graphics quality, " + quality}
+            onClick={() => setPanel(panel === "quality" ? null : "quality")}
+          >
+            <Icon name="settings" />
+            {quality}
+            <Icon name="down" />
+          </button>
+          <button
+            className="surface"
+            aria-label="View controls"
+            title="View controls"
+            aria-expanded={panel === "help"}
+            onClick={() => setPanel(panel === "help" ? null : "help")}
+          >
+            <Icon name="help" />
+          </button>
+          {panel === "quality" && (
+            <div className="surface panel">
+              <strong>Graphics quality</strong>
+              {levels.map((level) => (
+                <button
+                  key={level}
+                  aria-pressed={quality === level}
+                  onClick={() => {
+                    setQuality(level);
+                    setPanel(null);
+                  }}
+                >
+                  {level}
+                  {quality === level && <Icon name="check" />}
+                </button>
+              ))}
+            </div>
+          )}
+          {panel === "help" && (
+            <div className="surface panel">
+              <strong>View controls</strong>
+              <dl>
+                <dt>Orbit</dt>
+                <dd>Drag</dd>
+                <dt>Pan</dt>
+                <dd>Right-drag or use two fingers</dd>
+                <dt>Zoom</dt>
+                <dd>Scroll or pinch</dd>
+              </dl>
+            </div>
+          )}
+        </div>
+      </header>
+      {params.get("stats") === "1" && (
+        <pre className="stats" ref={setStats}>
+          Idle
+        </pre>
+      )}
+      <footer>
+        <div className={exploring ? "caption hidden" : "caption"}>
+          <div className="eyebrow">
+            <b>CV-01</b> Design preview
+          </div>
+          <h1>Belt conveyor</h1>
+          <div className="dimensions">
+            {mm(dimensions.length)} length <i />
+            {mm(dimensions.beltWidth)} belt <i />
+            {mm(dimensions.surface)} height
+          </div>
+        </div>
+        <div className="surface toolbar">
+          <button
+            aria-label="Zoom out"
+            title="Zoom out"
+            onClick={() => nav.current?.zoom(1.22)}
+          >
+            <Icon name="minus" />
+          </button>
+          <button
+            aria-label="Zoom in"
+            title="Zoom in"
+            onClick={() => nav.current?.zoom(1 / 1.22)}
+          >
+            <Icon name="plus" />
+          </button>
+          <i />
+          <button className="reset" onClick={() => nav.current?.reset()}>
+            <Icon name="reset" />
+            Reset view
+          </button>
+          {document.fullscreenEnabled && (
+            <>
+              <i />
+              <button
+                aria-label={full ? "Exit full screen" : "Full screen"}
+                title={full ? "Exit full screen" : "Full screen"}
+                onClick={() =>
+                  full
+                    ? document.exitFullscreen()
+                    : container.current?.requestFullscreen()
+                }
+              >
+                <Icon name={full ? "shrink" : "expand"} />
+              </button>
+            </>
+          )}
+        </div>
+      </footer>
+    </main>
+  );
+}
