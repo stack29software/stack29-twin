@@ -3,8 +3,8 @@
 - **1A** — Initial industrial installation and visual design.
 - **1B** — Mechanical simulation, product movement, virtual I/O and sensor feedback.
 - **1C** — Inspection cell conversion, mechanical equipment, branded products and visual presentation.
-- **1D · current** — Product defects, packaging variations and simulated inspection results.
-- **1E** — Encoder-based product tracking and inspection result association.
+- **1D** — Product defects, packaging variations and simulated inspection results.
+- **1E · current** — Encoder-based product tracking and inspection result association.
 - **1F** — Pneumatic rejection sequencing, confirmation and operational fault handling.
 - **1G** — Interactive HMI, VFD control, recipes, production statistics and equipment diagnostics. The existing local HMI and drive remain available throughout.
 - **2A** — Containerised headless machinery simulation.

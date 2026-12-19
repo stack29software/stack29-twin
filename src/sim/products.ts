@@ -9,8 +9,6 @@ export interface Product {
   offset: number;
   gap: number | null;
   appearance: Appearance;
-  triggerTime: number | null;
-  captureTravel: number;
 }
 
 export class Feeder {
@@ -39,8 +37,6 @@ export class Feeder {
     pack.offset = x - travel;
     pack.gap = null;
     pack.appearance = this.production.take();
-    pack.triggerTime = null;
-    pack.captureTravel = Infinity;
     this.products.push(pack);
     this.introduced++;
   }

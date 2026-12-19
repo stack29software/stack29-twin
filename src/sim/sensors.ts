@@ -8,6 +8,7 @@ export interface SensorState {
   falling: boolean;
   count: number;
   lastActivation: number | null;
+  lastRelease: number | null;
   duration: number;
 }
 export function sensor(): SensorState {
@@ -18,6 +19,7 @@ export function sensor(): SensorState {
     falling: false,
     count: 0,
     lastActivation: null,
+    lastRelease: null,
     duration: 0,
   };
 }
@@ -32,7 +34,6 @@ export function sample(
   delta: number,
   time: number,
   initial = false,
-  onEntry?: (p: Product, time: number, entry: number) => void,
 ) {
   const beam = d.beams[index];
   s.previous = s.detected;
@@ -54,13 +55,15 @@ export function sample(
       s.lastActivation = initial
         ? 0
         : time - (d.stepSeconds * (p.x - entry)) / delta;
-      onEntry?.(p, s.lastActivation, entry);
       if (!initial) {
         s.rising = true;
         s.count++;
       }
     }
-    if (p.x > exit) s.falling = true;
+    if (p.x > exit) {
+      s.falling = true;
+      s.lastRelease = time - (d.stepSeconds * (p.x - exit)) / delta;
+    }
   }
   s.detected = occupied;
   s.duration = occupied ? Math.max(0, time - (s.lastActivation ?? time)) : 0;

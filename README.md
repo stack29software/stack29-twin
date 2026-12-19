@@ -1,4 +1,4 @@
-# Stack29 digital twin · Phase 1D
+# Stack29 digital twin · Phase 1E
 
 CV-01 runs locally in WebGL 2 with six Orrivale wafer packs already in motion. PE-01 begins occupied. The first new PE-02 detection is about 0.24 s into the run. The live cabinet display opens a five-screen operator panel. The controller is a TypeScript simulation. No external PLC, network or safety functions are involved.
 
@@ -31,6 +31,8 @@ Select the physical CP-01 display or the **HMI** button. The camera frames the s
 - Open `?debug=1` for the collapsible, scrollable development panel. It includes the renderer readout. Use `?stats=1` alone for just rendering metrics.
 - Start and Stop command the local drive. The speed slider requests m/s. Reset controller stops the drive and restores the nominal request. Stop lets the system clock, drive ramp and sensor timers continue.
 - **Cell preview** in `?debug=1` selects seven views and either end of the CY-01 stroke. Inspection camera looks down the actual optical axis. Packaging pauses for a single sample. Extended pauses and hides any pack inside the stroke envelope. Neither preview changes inventory. Resume restores live products and retracts the plate.
+- **Encoder & tracking** in `?debug=1` shows the live queue. Click an ID and expand **Record** for count targets, stopping calculations and a comparison with the simulated pack. The selector includes the last 20 completed records. **Reconciliation** lists outcomes and discrepancies. **Tracking overlays** enables individual guides and IDs.
+- The pack initially blocking PE-01 registers on its first real trailing edge. The other five initial packs leave as startup stock. Later packs register on the leading edge. PE-02 confirms passage at the sensor. HMI outfeed remains a raw count, including unrejected defects.
 - **Inspection** selects one of four recipes. Changing recipe resets the run. Random defects default to 10% with a repeatable seed. Select **Next defect** and **Add defective**, or use **Add good**. A blocked insertion waits for the next feed. Rate changes affect new packs.
 - Enable **Camera preview** for the next CAM-01 acquisition. The image shows the actual pack. Decisions use simulated observations and a 120 ms default delay. Delays above 3,000 ms demonstrate timeouts. Reset inspection statistics clears completed totals and history while pending jobs continue. Inspection never diverts a pack.
 - Pause freezes time. Step pauses and executes exactly one scan. Resume runs at 0.25×, 0.5× or 1×. Commands entered while paused take effect on the next scan. Reset simulation restores initial inventory, speed, time, counts and automatic feed.

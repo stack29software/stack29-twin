@@ -1,3 +1,4 @@
+import type { Defect } from "./quality.ts";
 import type { InspectionStatus } from "./inspection.ts";
 export interface OperatorRequests {
   command: "start" | "stop" | "reset" | null;
@@ -7,6 +8,14 @@ export interface ControllerInputs {
   PE01_Detected: boolean;
   PE02_Detected: boolean;
   PE03_Detected: boolean;
+  PE01_Latch: number | null;
+  PE02_Latch: number | null;
+  PE03_Latch: number | null;
+  ENC01_Count: number;
+  ENC01_Delta: number;
+  ENC01_Direction: number;
+  ENC01_Speed: number;
+  ENC01_Valid: boolean;
   Inspection_Trigger: boolean;
   Inspection_TriggerId: number;
   Inspection_Busy: boolean;
@@ -15,6 +24,9 @@ export interface ControllerInputs {
   Inspection_Failed: boolean;
   Inspection_Error: boolean;
   Inspection_CorrelationId: number;
+  Inspection_ResultId: number;
+  Inspection_ResultTime: number;
+  Inspection_Defect: Defect | null;
   Inspection_Status: InspectionStatus | null;
   Drive_Ready: boolean;
   Drive_Running: boolean;

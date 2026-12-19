@@ -36,7 +36,11 @@ For a future external controller, put communication behind the port and replace 
 
 ## Inspection boundary
 
-PE-03 arms a pack on its swept leading edge. Accumulated travel from that edge positions the centre at CAM-01, independent of the drive ramp. Initial packs already past PE-03 are skipped. Encoder tracking remains deferred.
+ENC-01 integrates the clockwise return shaft angle with a retained fractional count. Two consecutive six-scan averages estimate speed during ramps. Signed modular subtraction handles 32-bit rollover within half a counter range. Only the process image, recipe key, station configuration and scan time enter the tracking task.
+
+After mechanics, the controller tracking task samples latched counts, requests inspection and reconciles replies before checking PE-02. PE-01 registers a centre one half-length plus beam radius upstream. Initial occupancy instead uses the first observed release with the opposite offset. Earlier unmatched outfeed crossings before the earliest possible tracked exit are startup stock. The bounded queue matches PE-03 and PE-02 by order and position within 24 mm, flagging errors over 8 mm. Acquisition uses the count-derived centre. The simulated provider observes only the pack in the field of view.
+
+The stop threshold reserves one scan of measured travel plus the drive braking distance. The decision deadline precedes it by 20 mm. A late pass cannot authorise acceptance. A failed track records the stop threshold crossing and its predicted error against a 10 mm tolerance. No stop or rejection is commanded. The optional diagnostics observer pairs serials independently at entry and never writes back to the controller.
 
 The recipe supplies the SKU, print, dimensions, 3 mm position tolerance and 0.06 radian angle tolerance. Only the simulated provider reads pack appearance at acquisition. Requests contain identifiers, timing, recipe and an optional image for a future image-only provider. Replies are correlated by request identity and pack ID, checked against the simulation deadline and counted once. Only the last 20 completions are retained. A run reset invalidates outstanding callbacks.
 

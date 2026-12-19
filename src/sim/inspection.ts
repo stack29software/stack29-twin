@@ -103,12 +103,9 @@ function compare(recipe: Recipe, actual: Appearance | undefined): Verdict {
 // Resolve it at acquisition, before the carton can leave the conveyor.
 export class SimulatedInspectionProvider implements InspectionProvider {
   private jobs: { value: InspectionResult; reply: Reply }[] = [];
-  private readonly observe: (id: number) => Appearance | undefined;
+  private readonly observe: () => Appearance | undefined;
   private readonly latency: () => number;
-  constructor(
-    observe: (id: number) => Appearance | undefined,
-    latency: () => number,
-  ) {
+  constructor(observe: () => Appearance | undefined, latency: () => number) {
     this.observe = observe;
     this.latency = latency;
   }
@@ -122,7 +119,7 @@ export class SimulatedInspectionProvider implements InspectionProvider {
     const value = result(
       r,
       r.acquiredAt + latency / 1000,
-      compare(r.recipe, this.observe(r.correlationId)),
+      compare(r.recipe, this.observe()),
     );
     this.jobs.push({ value, reply });
     if (this.jobs.length > 1)
@@ -152,12 +149,11 @@ export class Inspections {
   private readonly ready: InspectionResult[] = [];
   private readonly provider: InspectionProvider;
   private readonly timeout: number;
-  private serial = 0;
   private time = 0;
   constructor(
     ms: number,
     timeoutMs: number,
-    observe: (id: number) => Appearance | undefined,
+    observe: () => Appearance | undefined,
     provider?: InspectionProvider,
   ) {
     this.latencyMs = ms;
@@ -192,7 +188,7 @@ export class Inspections {
   reset() {
     this.pending.clear();
     this.ready.length = 0;
-    this.serial = this.time = 0;
+    this.time = 0;
     this.provider.reset();
     this.resetStats();
   }
@@ -242,16 +238,17 @@ export class Inspections {
     );
   }
   acquire(
-    productId: number,
+    requestId: number,
+    trackingId: number,
     recipe: Recipe,
     triggerTime: number,
     time: number,
   ) {
     this.time = time;
     const r: InspectionRequest = {
-      id: ++this.serial,
-      correlationId: productId,
-      productRef: "PK-" + String(productId).padStart(2, "0"),
+      id: requestId,
+      correlationId: trackingId,
+      productRef: "TR-" + trackingId,
       recipe,
       triggerTime,
       acquiredAt: time,
@@ -295,6 +292,9 @@ export class Inspections {
     inputs.Inspection_Error =
       !!value && !inputs.Inspection_Passed && !inputs.Inspection_Failed;
     inputs.Inspection_CorrelationId = value?.correlationId ?? 0;
+    inputs.Inspection_ResultId = value?.id ?? 0;
+    inputs.Inspection_ResultTime = value?.resultTime ?? 0;
+    inputs.Inspection_Defect = value?.defect ?? null;
     inputs.Inspection_Status = value?.status ?? (this.busy ? "Pending" : null);
   }
 }

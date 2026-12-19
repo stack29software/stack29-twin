@@ -1,3 +1,4 @@
+import { TrackingComparison } from "../src/sim/comparison.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { dimensions, layout, machine } from "../src/config.ts";
@@ -40,6 +41,7 @@ test("each forced defect changes the corresponding pack and fails once", () => {
   ];
   const sim = new Simulation(clean);
   sim.reset("Orange");
+  sim.comparison = new TrackingComparison();
   const { production, inspection } = sim;
   for (const [index, defect] of defects.entries()) {
     production.next = defect;
@@ -50,7 +52,15 @@ test("each forced defect changes the corresponding pack and fails once", () => {
       checks.map((fn) => !!fn(p.appearance)),
       checks.map((_, j) => j === index),
     );
-    until(sim, () => inspection.history[0]?.correlationId === id);
+    until(sim, () =>
+      sim.tracking.active.some(
+        (t) => sim.comparison.read(t.id)?.productId === id,
+      ),
+    );
+    const track = sim.tracking.active.find(
+      (t) => sim.comparison.read(t.id)?.productId === id,
+    );
+    until(sim, () => inspection.history[0]?.correlationId === track.id);
     const r = inspection.history[0];
     assert.equal(r.defect, defect);
     assert.equal(r.recipeId, "SKU-002");
@@ -80,7 +90,10 @@ test("PE-03 waits for belt travel across a stop, then inspects once with simulat
   until(sim, () => s.inputs.Inspection_Trigger);
   assert.equal(s.inputs.Inspection_TriggerId, 1);
   const pack = s.products.find((p) => p.id === 1);
-  assert.ok(pack.previousX < machine.vision.x && pack.x >= machine.vision.x);
+  assert.ok(
+    Math.abs(pack.x - machine.vision.x) <
+      machine.stepSeconds * 0.2 + 2 * machine.encoder.metresPerCount,
+  );
   assert.equal(inspection.status, "Pending");
   assert.equal(sim.advance(0.25), 0);
   for (let i = 0; i < 11; i++) sim.step();
@@ -101,13 +114,18 @@ test("overlapping requests return out of order with original correlation and lat
   const { inspection, state: s } = sim;
   inspection.latencyMs = 1800;
   until(sim, () => inspection.busy === 1);
+  const first = sim.tracking.active[0];
   inspection.latencyMs = 40;
   until(sim, () => inspection.busy === 2);
   until(sim, () => s.inputs.Inspection_ResultAvailable);
-  assert.equal(s.inputs.Inspection_CorrelationId, 7);
+  const second = sim.tracking.active[1];
+  assert.equal(s.inputs.Inspection_CorrelationId, second.id);
+  assert.ok(second.rejectRequired);
+  assert.equal(first.inspection, "Pending");
   assert.ok(s.inputs.Inspection_Failed);
   until(sim, () => s.inputs.Inspection_ResultAvailable);
-  assert.equal(s.inputs.Inspection_CorrelationId, 1);
+  assert.equal(s.inputs.Inspection_CorrelationId, first.id);
+  assert.equal(first.inspection, "Pass");
   assert.ok(s.inputs.Inspection_Passed);
   assert.deepEqual(
     inspection.history.map((r) => [r.id, r.processingMs]),

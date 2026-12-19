@@ -78,18 +78,29 @@ test("only signals and operator requests cross the controller boundary", () => {
     "Drive_ActualSpeed",
     "Drive_Ready",
     "Drive_Running",
+    "ENC01_Count",
+    "ENC01_Delta",
+    "ENC01_Direction",
+    "ENC01_Speed",
+    "ENC01_Valid",
     "Inspection_Busy",
     "Inspection_CorrelationId",
+    "Inspection_Defect",
     "Inspection_Error",
     "Inspection_Failed",
     "Inspection_Passed",
     "Inspection_ResultAvailable",
+    "Inspection_ResultId",
+    "Inspection_ResultTime",
     "Inspection_Status",
     "Inspection_Trigger",
     "Inspection_TriggerId",
     "PE01_Detected",
+    "PE01_Latch",
     "PE02_Detected",
+    "PE02_Latch",
     "PE03_Detected",
+    "PE03_Latch",
   ]);
   assert.deepEqual(Object.keys(request).sort(), ["command", "speed"]);
   assert.ok(sim.state.mechanical.speed < machine.speed);
@@ -288,6 +299,14 @@ test("accelerated 5000-carton run conserves identity, spacing, detections and di
     [5000 - machine.parcels.length, 5000, 5001 - machine.parcels.length],
   );
   assert.equal(sim.inspection.completed, s.sensors[2].count);
+  assert.equal(sim.tracking.counts.discrepancies, 0);
+  assert.equal(sim.tracking.counts.registered, sim.inspection.completed);
+  assert.equal(
+    sim.tracking.counts.accepted + sim.tracking.counts.unrejected,
+    sim.tracking.counts.registered,
+  );
+  assert.equal(sim.tracking.history.length, 20);
+  assert.equal(sim.tracking.active.length, 0);
   assert.equal(sim.inspection.history.length, 20);
   assert.equal(sim.inspection.busy, 0);
   near(s.mechanical.travel, s.time * machine.speed, 1e-6);

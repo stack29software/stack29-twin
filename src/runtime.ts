@@ -1,3 +1,4 @@
+import type { Overlays } from "./model/trackingOverlay";
 import { localOperator, type OperatorPort } from "./sim/operator";
 import { Simulation } from "./sim/engine";
 import type { InspectionRequest } from "./sim/inspection";
@@ -18,9 +19,17 @@ export type View = (typeof views)[number];
 export class Runtime {
   readonly sim: Simulation;
   readonly operator: OperatorPort;
+  overlays: Overlays = {
+    camera: false,
+    centres: false,
+    ids: false,
+    reject: false,
+    stop: false,
+  };
   beams = false;
   preview: HTMLCanvasElement | null = null;
   capture?: InspectionRequest;
+  captureTravel = 0;
   captured?: InspectionRequest;
   setPreview = (canvas: HTMLCanvasElement | null) => {
     this.preview = canvas;
@@ -62,7 +71,10 @@ export class Runtime {
     );
     this.operator = localOperator(this.sim);
     this.sim.inspection.onAcquire = (request) => {
-      if (this.preview) this.capture = request;
+      if (this.preview) {
+        this.capture = request;
+        this.captureTravel = this.sim.state.mechanical.travel;
+      }
     };
     if (this.reduce.matches) this.sim.pause();
   }

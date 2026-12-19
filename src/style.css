@@ -521,3 +521,42 @@
   opacity: 0.6;
   cursor: default;
 }
+
+.twin .tracking table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: right;
+  font-size: 11px;
+}
+.twin .tracking th {
+  font-weight: 600;
+  color: #536677;
+}
+.twin .tracking td,
+.twin .tracking th {
+  padding: 2px 4px;
+}
+.twin .tracking td[colspan] {
+  text-align: left;
+  border-bottom: 1px solid #d8dfe6;
+  color: #576a79;
+  padding-bottom: 5px;
+}
+.twin .tracking .chosen {
+  background: #edf5fa;
+}
+.twin .tracking tbody button {
+  color: #165c80;
+  border: 0;
+  background: transparent;
+  height: 24px;
+  text-decoration: underline;
+  padding: 0;
+}
+.twin .tracking details {
+  margin-top: 9px;
+}
+.twin .tracking summary {
+  font-weight: 600;
+  color: #243b4b;
+}

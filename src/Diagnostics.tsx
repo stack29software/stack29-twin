@@ -1,3 +1,4 @@
+import { TrackingPanel } from "./TrackingPanel";
 import { useEffect, useReducer, useState, type ReactNode } from "react";
 import { defects, type Defect, type Condition } from "./sim/quality";
 import { views, type View, type Runtime } from "./runtime";
@@ -91,6 +92,7 @@ export function Diagnostics({
           <small>Static preview · Resume to restore live products</small>
         )}
       </section>
+      <TrackingPanel runtime={runtime} redraw={redraw} />
       <section className="inspection">
         <h2>
           Inspection <span>Simulated</span>

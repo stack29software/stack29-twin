@@ -1,3 +1,6 @@
+import { Encoder } from "./encoder.ts";
+import { ProductTracker } from "./tracking.ts";
+import type { TrackingComparison } from "./comparison.ts";
 import { Inspections, type InspectionProvider } from "./inspection.ts";
 import { Production } from "./quality.ts";
 import { ProcessHistory } from "./operator.ts";
@@ -33,27 +36,28 @@ function initial(
   d: Layout,
   feeder: Feeder,
   controller: Controller,
-  armCamera: (product: Product, time: number, entry: number) => void,
 ): MachineState {
   const mechanical = mechanics(d, d.speed);
   const sensors = d.beams.map((_, i) => {
     const s = sensor();
-    sample(
-      d,
-      i,
-      s,
-      feeder.products,
-      0,
-      0,
-      true,
-      i === 2 ? armCamera : undefined,
-    );
+    sample(d, i, s, feeder.products, 0, 0, true);
     return s;
   });
   const inputs: ControllerInputs = {
     PE01_Detected: sensors[0].detected,
     PE02_Detected: sensors[1].detected,
     PE03_Detected: sensors[2].detected,
+    PE01_Latch: null,
+    PE02_Latch: null,
+    PE03_Latch: null,
+    ENC01_Count: 0,
+    ENC01_Delta: 0,
+    ENC01_Direction: 0,
+    ENC01_Speed: 0,
+    ENC01_Valid: true,
+    Inspection_ResultId: 0,
+    Inspection_ResultTime: 0,
+    Inspection_Defect: null,
     Inspection_Trigger: false,
     Inspection_TriggerId: 0,
     Inspection_Busy: false,
@@ -89,7 +93,7 @@ function initial(
     products: feeder.products,
     introduced: feeder.introduced,
     discharged: 0,
-    rejected: 0, // No physical diversion in Phase 1D.
+    rejected: 0, // No physical diversion in Phase 1E.
     active: feeder.products.length,
     perMinute: 0,
   };
@@ -100,6 +104,9 @@ export class Simulation {
   history: ProcessHistory;
   production: Production;
   readonly inspection: Inspections;
+  readonly encoder: Encoder;
+  tracking: ProductTracker;
+  comparison?: TrackingComparison;
   acceptedHz: number;
   private clearProduction = false;
   private ack: number | null = null;
@@ -131,15 +138,26 @@ export class Simulation {
     this.config = d;
     this.controller = controller;
     this.requests = { command: null, speed: d.speed };
+    this.encoder = new Encoder(d.encoder);
     this.production = new Production(d);
     this.feeder = new Feeder(d, this.production);
     this.inspection = new Inspections(
       d.inspectionMs,
       d.inspectionTimeoutMs,
-      (id) => this.feeder.products.find((p) => p.id === id)?.appearance,
+      // Plant-side observation at the lens. A tracking ID never indexes the feeder.
+      () =>
+        this.feeder.products.find(
+          (p) =>
+            Math.abs(p.x - d.vision.x) <= (d.vision.fovWidth - d.pack[0]) / 2,
+        )?.appearance,
       provider,
     );
-    this.state = initial(d, this.feeder, controller, this.armCamera);
+    this.state = initial(d, this.feeder, controller);
+    this.tracking = new ProductTracker(
+      d.tracking,
+      this.production.recipe.id,
+      this.state.inputs,
+    );
     this.history = new ProcessHistory(this.state.inputs);
     this.history.scan(this.state.inputs, this.state.mechanical, 0, 0);
     this.acceptedHz = d.defaultHz;
@@ -214,12 +232,14 @@ export class Simulation {
     this.multiplier = 1;
     this.requests = { command: null, speed: this.config.speed };
     this.feeder = new Feeder(this.config, this.production);
-    this.state = initial(
-      this.config,
-      this.feeder,
-      this.controller,
-      this.armCamera,
+    this.state = initial(this.config, this.feeder, this.controller);
+    this.encoder.reset();
+    this.tracking = new ProductTracker(
+      this.config.tracking,
+      this.production.recipe.id,
+      this.state.inputs,
     );
+    this.comparison?.reset();
     this.history = new ProcessHistory(this.state.inputs);
     this.history.scan(this.state.inputs, this.state.mechanical, 0, 0);
     this.acceptedHz = this.config.defaultHz;
@@ -246,13 +266,12 @@ export class Simulation {
     this.publishCounts();
     return ok;
   }
-  // Temporary PE-03 positioning. Start the distance at the swept leading
-  // edge, then consume actual belt displacement to the optical centre.
-  private readonly armCamera = (p: Product, time: number, entry: number) => {
-    const atEdge = entry - p.offset;
-    p.triggerTime = time;
-    p.captureTravel = atEdge + (this.config.vision.x - entry);
-  };
+  resetEncoder() {
+    if (this.state.mechanical.running || !this.tracking.rebase(0)) return false;
+    this.encoder.reset(this.state.mechanical.returnAngle);
+    this.encoder.publish(this.state.inputs);
+    return true;
+  }
   private scan() {
     const d = this.config,
       s = this.state,
@@ -273,6 +292,7 @@ export class Simulation {
     this.requests.command = null;
     advanceDrive(d, m, s.outputs);
     s.time = ++this.tick * d.stepSeconds;
+    this.encoder.update(m.returnAngle, d.stepSeconds);
     this.feeder.advance(m.travel);
     // Sample before removing exited products to catch complete crossings.
     for (let i = 0; i < s.sensors.length; i++)
@@ -283,33 +303,47 @@ export class Simulation {
         s.products,
         m.travel - m.previousTravel,
         s.time,
-        false,
-        i === 2 ? this.armCamera : undefined,
       );
-    s.inputs.PE03_Detected = s.sensors[2].detected || s.sensors[2].rising;
-    s.inputs.Inspection_Trigger = false;
-    s.inputs.Inspection_TriggerId = 0;
-    for (const p of s.products) {
-      if (p.triggerTime === null || m.travel + 1e-10 < p.captureTravel)
-        continue;
-      s.inputs.Inspection_Trigger = true;
-      s.inputs.Inspection_TriggerId = p.id;
+    const [a, b, c] = s.sensors;
+    const i = s.inputs;
+    this.encoder.publish(i);
+    // The simulated high-speed counter latches integral counts at the optical
+    // transitions. Only these latches and levels cross the control boundary.
+    i.PE01_Detected = a.detected || a.rising;
+    i.PE02_Detected = b.detected || b.rising;
+    i.PE03_Detected = c.detected || c.rising;
+    i.PE01_Latch = this.encoder.latch(
+      a.rising ? a.lastActivation : a.falling ? a.lastRelease : null,
+      s.time,
+      d.stepSeconds,
+    );
+    i.PE02_Latch = this.encoder.latch(
+      b.rising ? b.lastActivation : null,
+      s.time,
+      d.stepSeconds,
+    );
+    i.PE03_Latch = this.encoder.latch(
+      c.rising ? c.lastActivation : null,
+      s.time,
+      d.stepSeconds,
+    );
+    const request = this.tracking.sample(i, s.time);
+    i.Inspection_Trigger = !!request;
+    i.Inspection_TriggerId = request?.requestId ?? 0;
+    if (request)
       this.inspection.acquire(
-        p.id,
+        request.requestId!,
+        request.id,
         this.production.recipe,
-        p.triggerTime,
+        request.triggerTime,
         s.time,
       );
-      p.triggerTime = null;
-    }
-    this.inspection.advance(s.time, s.inputs);
+    this.inspection.advance(s.time, i);
+    this.tracking.reconcile(i);
+    this.comparison?.update(this.tracking, s.products, s.time);
     this.feeder.discharge();
     this.feeder.feed(s.time, m.travel, m.speed);
     this.publishCounts();
-    const [a, b] = s.sensors;
-    // A crossing shorter than a scan is latched into the next input image.
-    s.inputs.PE01_Detected = a.detected || a.rising;
-    s.inputs.PE02_Detected = b.detected || b.rising;
     s.inputs.Drive_ActualSpeed = m.speed;
     s.inputs.Drive_Running = m.running;
     s.inputs.Drive_Ready = m.ready && !m.fault;

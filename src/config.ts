@@ -70,6 +70,12 @@ export interface Dimensions {
   rejectFraction: number;
   triggerFraction: number;
   encoderPPR: number;
+  quadrature: number;
+  encoderDirection: 1 | -1;
+  positionTolerance: number;
+  associationWindow: number;
+  rejectionTolerance: number;
+  decisionReserve: number;
   cameraHeight: number;
   verticalFov: number;
   cylinderSeconds: [number, number];
@@ -115,6 +121,12 @@ export const dimensions: Dimensions = {
   visionFraction: 0.32,
   rejectFraction: 0.68,
   encoderPPR: 1024,
+  quadrature: 4,
+  encoderDirection: 1,
+  positionTolerance: 0.008,
+  associationWindow: 0.024,
+  rejectionTolerance: 0.01,
+  decisionReserve: 0.02,
   cameraHeight: 0.325,
   verticalFov: 33,
   cylinderSeconds: [0.55, 0.45],
@@ -208,14 +220,51 @@ export function layout(d: Dimensions) {
     barY: surface + 0.172,
   };
   const circumference = Math.PI * d.returnDiameter;
+  const countsPerRev = d.encoderPPR * d.quadrature;
+  if (
+    !Number.isSafeInteger(countsPerRev) ||
+    countsPerRev <= 0 ||
+    !(circumference > 0) ||
+    Math.abs(d.encoderDirection) !== 1
+  )
+    throw Error("Invalid encoder configuration");
   const encoder = {
     circumference,
-    direction: 1,
+    countsPerRev,
+    quadrature: d.quadrature,
+    metresPerCount: circumference / countsPerRev,
+    direction: d.encoderDirection,
     ppr: d.encoderPPR,
     metresPerPulse: circumference / d.encoderPPR,
   };
   const stoppingDistance = (v: number) =>
     (v * v * d.decelerationSeconds) / (2 * maxSpeed);
+  // A rising beam detects the leading edge at the near side of the spot.
+  const reach = lengthX / 2 + d.beamRadius;
+  const tracking = {
+    encoder,
+    infeed: sensors[0],
+    trigger,
+    camera: inspection,
+    reject,
+    outfeed: sensors[1],
+    length: lengthX,
+    minPitch: lengthX + d.spacing,
+    expectedPitch: Math.max(lengthX + d.spacing, d.speed * d.feedSeconds),
+    entryCentre: sensors[0] - reach,
+    releaseCentre: sensors[0] + reach,
+    triggerCentre: trigger - reach,
+    outfeedCentre: sensors[1] - reach,
+    tolerance: d.positionTolerance,
+    window: d.associationWindow,
+    rejectionTolerance: d.rejectionTolerance,
+    decisionReserve: d.decisionReserve,
+    capacity: d.maxProducts,
+    historySize: 20,
+    step: d.stepSeconds,
+    maxSpeed,
+    stoppingDistance,
+  };
   const skus = definitions(d.pack);
   const beams = [...sensors, trigger].map((x) => ({
     x,
@@ -314,6 +363,7 @@ export function layout(d: Dimensions) {
     binZ,
     paths,
     encoder,
+    tracking,
     stoppingDistance,
     drive,
     enclosure,

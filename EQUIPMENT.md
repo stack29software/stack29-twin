@@ -8,8 +8,8 @@ The world origin is on the floor beneath midspan. Y is up and travel is along +X
 | --- | --- | --- |
 | CV-01 | World origin | Slotted 45 mm stock, slider bed, bearing housings, three return idlers, three transverse bases, six adjustable pads on 620 mm centres and cable trunking |
 | M-01, GB-01 | Drive-end bearing output face on the +Z shaft axis | Parallel-shaft geared drive, offset motor input, frame torque restraint, terminal box and conduit to trunking |
-| PE-01, PE-02, PE-03 | Near rail at X = −1.540, +1.540 and −0.9625 m | Retroreflective infeed, accepted outfeed and camera trigger. Beams run across Z, 30 mm above the belt with a 3 mm radius. |
-| ENC-01 | Return shaft, +Z end | Coupling rotates with the tail drum. Nominal +X travel, 1,024 pulses per 446.1 mm revolution, 0.436 mm per pulse. |
+| PE-01, PE-02, PE-03 | Near rail at X = −1.540, +1.540 and −0.9625 m | Retroreflective infeed, outfeed and camera trigger. Beams run across Z, 30 mm above the belt with a 3 mm radius. |
+| ENC-01 | Return shaft, +Z end | Coupling rotates with the tail drum. Nominal +X travel, 142 mm drum, 1,024 pulses per 446.1 mm revolution. Quadrature ×4 gives 4,096 counts per revolution or 0.1089 mm per count. |
 | CAM-01, LT-01 | X = −693 mm | Vertical lens, paired angled bar lights and JB-01. The optical attachment sits 325 mm above the belt. |
 | CY-01, CY-01A/B | X = +693 mm | Guided slide along +Z with home and extended switches, guarded by GD-01 with illustrative GS-01 interlock |
 | FR-01, PS-01, SV-01 | Service plate behind the pusher | Filter regulator, pressure switch and directional valve |

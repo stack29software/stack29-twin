@@ -137,7 +137,10 @@ export function disposeModel(group: T.Group) {
   const geometries = new Set<T.BufferGeometry>();
   const maps = new Set<T.Texture>();
   group.traverse((o) => {
-    if (o instanceof T.Mesh || o instanceof T.LineSegments) {
+    if (o instanceof T.Sprite) {
+      o.material.map?.dispose();
+      o.material.dispose();
+    } else if (o instanceof T.Mesh || o instanceof T.LineSegments) {
       geometries.add(o.geometry);
       materials.add(o.material);
       if (o instanceof T.InstancedMesh) o.dispose();

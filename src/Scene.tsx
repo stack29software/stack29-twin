@@ -108,6 +108,8 @@ export function Scene({
           runtime.beams,
           runtime.extended,
           runtime.sample,
+          undefined,
+          runtime.overlays,
         );
         sun.current.shadow.needsUpdate = true;
         invalidate();
@@ -134,8 +136,7 @@ export function Scene({
     runtime.capture = undefined;
     const canvas = runtime.preview,
       sim = runtime.sim;
-    const pack = sim.state.products.find((p) => p.id === request.correlationId);
-    if (!canvas || !pack) return;
+    if (!canvas) return;
     const lens = model.root.getObjectByName("CAM-01-optical-axis")!;
     lens.getWorldPosition(vision.camera.position);
     lens.getWorldQuaternion(vision.camera.quaternion);
@@ -152,7 +153,7 @@ export function Scene({
     gl.getViewport(vision.viewport);
     try {
       // Replay the precise belt pose, excluding debug overlays and interpolation.
-      model.update(sim, false, false, false, d.vision.x - pack.offset);
+      model.update(sim, false, false, false, runtime.captureTravel);
       sun.current.shadow.needsUpdate = true;
       gl.setViewport(0, 0, w / ratio, h / ratio);
       gl.render(scene, vision.camera);
@@ -172,7 +173,14 @@ export function Scene({
       runtime.captured = request;
     } finally {
       gl.setViewport(vision.viewport);
-      model.update(sim, runtime.beams, runtime.extended, runtime.sample);
+      model.update(
+        sim,
+        runtime.beams,
+        runtime.extended,
+        runtime.sample,
+        undefined,
+        runtime.overlays,
+      );
       sun.current.shadow.needsUpdate = true;
     }
   });

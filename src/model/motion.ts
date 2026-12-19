@@ -1,3 +1,4 @@
+import { trackingOverlay, type Overlays } from "./trackingOverlay";
 import * as T from "three";
 import { packages } from "./pack";
 import type { Appearance } from "../sim/quality";
@@ -299,6 +300,7 @@ export function motion(root: T.Group, m: Palette) {
   const leds = [eye(root, 0), eye(root, 1), eye(root, 2)];
   const debug = guides();
   root.add(debug);
+  let overlay: ReturnType<typeof trackingOverlay> | undefined;
   const pool = cartonPool(root);
   const coupling = root.getObjectByName("ENC-01-coupling")!;
   const slide = root.getObjectByName("CY-01-slide")!;
@@ -308,6 +310,7 @@ export function motion(root: T.Group, m: Palette) {
     extended: boolean,
     sample: boolean,
     travel = sim.displayTravel,
+    show?: Overlays,
   ) {
     const s = sim.state,
       t = travel;
@@ -324,6 +327,14 @@ export function motion(root: T.Group, m: Palette) {
     for (let i = 0; i < leds.length; i++)
       leds[i].emissiveIntensity = s.sensors[i].detected ? 1.4 : 0;
     debug.visible = showBeams;
+    if (
+      show &&
+      !sample &&
+      (show.camera || show.centres || show.ids || show.stop || show.reject)
+    ) {
+      overlay ??= trackingOverlay(root);
+      overlay.update(sim.tracking, show);
+    } else if (overlay) overlay.group.visible = false;
     coupling.rotation.z = drums[0].rotation.z;
     slide.position.z = extended ? d.cy.extended : d.cy.home;
     pool.begin(sim.production);
