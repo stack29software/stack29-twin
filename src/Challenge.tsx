@@ -200,14 +200,16 @@ export function Challenge({
       >
         <div className="challengeTop">
           <span>IC-01</span> Production challenge
-          <button
-            aria-label={
-              page === "running" ? "Cancel simulation" : "Close challenge"
-            }
-            onClick={close}
-          >
-            ×
-          </button>
+          {page !== "brief" && (
+            <button
+              aria-label={
+                page === "running" ? "Cancel simulation" : "Close challenge"
+              }
+              onClick={close}
+            >
+              ×
+            </button>
+          )}
         </div>
         <div className="challengeBody" aria-live="polite">
           {page === "brief" && (
@@ -276,14 +278,17 @@ export function Challenge({
           )}
         </div>
         <div className="challengeActions">
-          <button onClick={close}>
+          <button
+            className={page === "brief" ? "go" : undefined}
+            onClick={close}
+          >
             {page === "running"
               ? "Cancel"
               : page === "brief"
-                ? "Explore the cell"
+                ? "Close"
                 : "Return to 3D"}
           </button>
-          {page !== "running" && (
+          {(page === "results" || page === "error") && (
             <button
               className="go"
               onClick={() => {
@@ -291,8 +296,7 @@ export function Challenge({
                 edit();
               }}
             >
-              {page === "brief" ? "Open recipes" : "Adjust settings"}{" "}
-              <span aria-hidden>→</span>
+              Adjust settings <span aria-hidden>→</span>
             </button>
           )}
         </div>

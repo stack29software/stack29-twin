@@ -140,6 +140,37 @@
   width: 100%;
   justify-content: space-between;
 }
+.twin .viewPanel {
+  box-sizing: border-box;
+  width: min(376px, calc(100vw - 2 * var(--gap)));
+  max-height: calc(
+    100dvh - 2 * max(var(--gap), env(safe-area-inset-top)) - 68px
+  );
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.twin .viewChoices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  gap: 4px;
+  padding-bottom: 12px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid #d8dde1;
+}
+.twin .viewChoices button {
+  padding-inline: 9px;
+  text-transform: none;
+  font-size: 13px;
+  gap: 3px;
+}
+.twin .viewChoices button[aria-pressed="true"] {
+  background: #e7eff6;
+  color: #16496b;
+  font-weight: 650;
+}
+.twin .viewChoices svg {
+  width: 16px;
+}
 .twin dl {
   display: grid;
   grid-template-columns: auto auto;

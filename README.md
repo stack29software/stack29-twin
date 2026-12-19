@@ -1,6 +1,6 @@
 # Stack29 digital twin
 
-The regular viewer opens with the production challenge. Choose **Open recipes**, edit the controls, select **Apply**, then **Return to 3D** and **Run simulation**. Each attempt compares the applied settings with the standard eight-hour shift under the same seeded conditions. The percentage is the change in net contribution relative to standard. A higher result only wins if the operating limits are met. **Last result** recalls the latest completed attempt until reload. Diagnostics and performance views skip the challenge.
+The regular viewer opens with the production challenge. Select **Close**, open **HMI → Recipes**, edit the controls, select **Apply**, then **Return to 3D** and **Run simulation**. Each attempt compares the applied settings with the standard eight-hour shift under the same seeded conditions. The percentage is the change in net contribution relative to standard. A higher result only wins if the operating limits are met. **Last result** recalls the latest completed attempt until reload. Diagnostics and performance views skip the challenge.
 
 ## Accelerated evaluation
 
@@ -28,9 +28,9 @@ pnpm install --frozen-lockfile
 pnpm dev --host 127.0.0.1 --port 5173 --strictPort
 ```
 
-Open [the viewer](http://127.0.0.1:5173/) or [development diagnostics](http://127.0.0.1:5173/?debug=1). Use the quality menu or set `?quality=low`, `?quality=medium` (default) or `?quality=high`. Pixel ratio caps are 1, 1.5 and 2. Shadows use 512², 2048² and 4096² maps respectively. No automatic switching.
+Open [the viewer](http://127.0.0.1:5173/) or [development diagnostics](http://127.0.0.1:5173/?debug=1). Use the diagnostics quality menu or set `?quality=low`, `?quality=medium` (default) or `?quality=high`. Pixel ratio caps are 1, 1.5 and 2. Shadows use 512², 2048² and 4096² maps respectively. No automatic switching.
 
-Drag to orbit. Right-drag or drag with two fingers to pan. Pinch, scroll or use the zoom buttons to vary distance. The title fades during exploration. **Reset view** restores the opening camera, as does resizing. Focus the button and press Enter or Space to reset by keyboard.
+Drag to orbit. Right-drag or drag with two fingers to pan. Pinch or scroll to zoom. Open **?** for all eight camera views and full screen. **Overview** restores the opening camera. **Packaging** pauses for a static sample. Selecting another view resumes a previously running simulation.
 
 Append `?stats=1` to enable the developer readout. It samples frame intervals, calls, triangles, geometries, textures, buffer size and effective DPR while moving. It reads **Idle** after rendering stops.
 
@@ -49,7 +49,7 @@ Select the physical CP-01 display or the **HMI** button. The camera frames the s
 
 - Open `?debug=1` for the collapsible, scrollable development panel. It includes the renderer readout. Use `?stats=1` alone for just rendering metrics.
 - Start and Stop command the local drive. The speed slider requests m/s. Reset controller stops the drive and restores the nominal request. Stop lets the system clock, drive ramp and sensor timers continue.
-- **Cell preview** in `?debug=1` selects seven views and a static extended CY-01 preview. Inspection camera looks down the actual optical axis. Packaging pauses for a single sample. Extended pauses and hides any pack inside the stroke envelope. Neither preview changes inventory. Resume restores live products and the simulated plate position.
+- **Cell preview** in `?debug=1` selects eight views and a static extended CY-01 preview. Inspection camera looks down the actual optical axis. Packaging pauses for a single sample. Extended pauses and hides any pack inside the stroke envelope. Neither preview changes inventory. Resume restores live products and the simulated plate position.
 - **Encoder & tracking** in `?debug=1` shows the live queue. Click an ID and expand **Record** for count targets, stopping calculations and a comparison with the simulated pack. The selector includes the last 20 completed records. **Reconciliation** lists outcomes and discrepancies. **Tracking overlays** enables individual guides and IDs.
 - The pack initially blocking PE-01 registers on its first real trailing edge. The other five initial packs leave as startup stock. Later packs register on the leading edge. PE-02 confirms passage at the sensor. Only accepted tracks contribute to operator throughput.
 - **Inspection** selects one of four recipes. Changing recipe resets the run. Random defects default to 10% with a repeatable seed. Select **Next defect** and **Add defective**, or use **Add good**. A blocked insertion waits for the next feed. Rate changes affect new packs.

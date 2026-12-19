@@ -1,7 +1,7 @@
 import { OperatorPanel } from "./OperatorPanel";
 import { Challenge } from "./Challenge";
 import { Diagnostics } from "./Diagnostics";
-import { Runtime } from "./runtime";
+import { Runtime, views, type View } from "./runtime";
 import { Component, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { Canvas } from "@react-three/fiber";
@@ -81,6 +81,8 @@ export function DigitalTwin() {
     }
   }, [runtime]);
   const diagnostics = params.get("debug") === "1";
+  const regular =
+    !diagnostics && params.get("stats") !== "1" && params.get("stress") !== "1";
   const [expanded, setExpanded] = useState(diagnostics);
   const [reduced, setReduced] = useState(
     () => window.matchMedia("(prefers-reduced-motion: reduce)").matches,
@@ -102,19 +104,33 @@ export function DigitalTwin() {
   const [hmi, setHmi] = useState<"closed" | "travel" | "open">("closed");
   const wasExploring = useRef(false);
   const [recipes, setRecipes] = useState(false);
+  const resumeAfterSample = useRef(false);
+  function selectView(view: View) {
+    setPanel(null);
+    // Only undo a pause introduced by the Packaging shortcut.
+    if (view === "Packaging" && !runtime.sample)
+      resumeAfterSample.current = runtime.sim.status === "Running";
+    if (view !== "Packaging" && resumeAfterSample.current) {
+      if (runtime.sample && !runtime.extended && !reduced) runtime.sim.resume();
+      resumeAfterSample.current = false;
+    }
+    runtime.preset?.(view);
+    runtime.refresh();
+  }
   function open() {
     inspect(false);
   }
   function inspect(showRecipes: boolean) {
     if (!runtime.sim.state.inputs.QS01_Power) {
-      runtime.preset?.("Control cabinet");
+      selectView("Control cabinet");
       return;
     }
     if (hmi !== "closed") return;
     setRecipes(showRecipes);
+    wasExploring.current = exploring && !runtime.sample;
+    if (runtime.sample) selectView("Overview");
     runtime.clearPreview();
     runtime.refresh();
-    wasExploring.current = exploring;
     setPanel(null);
     if (!nav.current) {
       setHmi("open");
@@ -137,6 +153,7 @@ export function DigitalTwin() {
     });
   }
   function resetDemo() {
+    resumeAfterSample.current = false;
     runtime.reset();
     setReduced(window.matchMedia("(prefers-reduced-motion: reduce)").matches);
     setPanel(null);
@@ -146,6 +163,11 @@ export function DigitalTwin() {
   const cameraTravel = useRef(false);
   const container = useRef<HTMLElement>(null);
   const menus = useRef<HTMLDivElement>(null);
+  function toggleFullscreen() {
+    setPanel(null);
+    if (full) void document.exitFullscreen();
+    else void container.current?.requestFullscreen();
+  }
   useEffect(() => {
     function close(e: PointerEvent) {
       if (!menus.current?.contains(e.target as Node)) setPanel(null);
@@ -210,6 +232,9 @@ export function DigitalTwin() {
             </svg>
             Stack29<span>Digital twin</span>
           </div>
+          {regular && (
+            <Challenge sim={runtime.sim} edit={() => inspect(true)} />
+          )}
           <div className="menus" ref={menus}>
             <button
               className="surface openHmi"
@@ -219,16 +244,18 @@ export function DigitalTwin() {
               <Icon name="screen" />
               HMI
             </button>
-            <button
-              className="surface quality"
-              aria-expanded={panel === "quality"}
-              aria-label={"Graphics quality, " + quality}
-              onClick={() => setPanel(panel === "quality" ? null : "quality")}
-            >
-              <Icon name="settings" />
-              {quality}
-              <Icon name="down" />
-            </button>
+            {!regular && (
+              <button
+                className="surface quality"
+                aria-expanded={panel === "quality"}
+                aria-label={"Graphics quality, " + quality}
+                onClick={() => setPanel(panel === "quality" ? null : "quality")}
+              >
+                <Icon name="settings" />
+                {quality}
+                <Icon name="down" />
+              </button>
+            )}
             <button
               className="surface"
               aria-label="View controls"
@@ -238,7 +265,7 @@ export function DigitalTwin() {
             >
               <Icon name="help" />
             </button>
-            {panel === "quality" && (
+            {!regular && panel === "quality" && (
               <div className="surface panel">
                 <strong>Graphics quality</strong>
                 {levels.map((level) => (
@@ -257,7 +284,20 @@ export function DigitalTwin() {
               </div>
             )}
             {panel === "help" && (
-              <div className="surface panel">
+              <div className="surface panel viewPanel">
+                <strong>Camera views</strong>
+                <div className="viewChoices">
+                  {views.map((view) => (
+                    <button
+                      key={view}
+                      aria-pressed={runtime.view === view}
+                      onClick={() => selectView(view)}
+                    >
+                      {view}
+                      {runtime.view === view && <Icon name="check" />}
+                    </button>
+                  ))}
+                </div>
                 <strong>View controls</strong>
                 <dl>
                   <dt>Orbit</dt>
@@ -267,14 +307,12 @@ export function DigitalTwin() {
                   <dt>Zoom</dt>
                   <dd>Scroll or pinch</dd>
                 </dl>
-                <button
-                  onClick={() => {
-                    setPanel(null);
-                    runtime.preset?.("Control cabinet");
-                  }}
-                >
-                  Control cabinet
-                </button>
+                {regular && document.fullscreenEnabled && (
+                  <button onClick={toggleFullscreen}>
+                    {full ? "Exit full screen" : "Full screen"}
+                    <Icon name={full ? "shrink" : "expand"} />
+                  </button>
+                )}
                 <button onClick={resetDemo}>Reset demonstration</button>
               </div>
             )}
@@ -317,48 +355,41 @@ export function DigitalTwin() {
               {mm(dimensions.surface)} height
             </div>
           </div>
-          {!diagnostics &&
-            params.get("stats") !== "1" &&
-            params.get("stress") !== "1" && (
-              <Challenge sim={runtime.sim} edit={() => inspect(true)} />
-            )}
-          <div className="surface toolbar">
-            <button
-              aria-label="Zoom out"
-              title="Zoom out"
-              onClick={() => nav.current?.zoom(1.22)}
-            >
-              <Icon name="minus" />
-            </button>
-            <button
-              aria-label="Zoom in"
-              title="Zoom in"
-              onClick={() => nav.current?.zoom(1 / 1.22)}
-            >
-              <Icon name="plus" />
-            </button>
-            <i />
-            <button className="reset" onClick={() => nav.current?.reset()}>
-              <Icon name="reset" />
-              Reset view
-            </button>
-            {document.fullscreenEnabled && (
-              <>
-                <i />
-                <button
-                  aria-label={full ? "Exit full screen" : "Full screen"}
-                  title={full ? "Exit full screen" : "Full screen"}
-                  onClick={() =>
-                    full
-                      ? document.exitFullscreen()
-                      : container.current?.requestFullscreen()
-                  }
-                >
-                  <Icon name={full ? "shrink" : "expand"} />
-                </button>
-              </>
-            )}
-          </div>
+          {!regular && (
+            <div className="surface toolbar">
+              <button
+                aria-label="Zoom out"
+                title="Zoom out"
+                onClick={() => nav.current?.zoom(1.22)}
+              >
+                <Icon name="minus" />
+              </button>
+              <button
+                aria-label="Zoom in"
+                title="Zoom in"
+                onClick={() => nav.current?.zoom(1 / 1.22)}
+              >
+                <Icon name="plus" />
+              </button>
+              <i />
+              <button className="reset" onClick={() => selectView("Overview")}>
+                <Icon name="reset" />
+                Reset view
+              </button>
+              {document.fullscreenEnabled && (
+                <>
+                  <i />
+                  <button
+                    aria-label={full ? "Exit full screen" : "Full screen"}
+                    title={full ? "Exit full screen" : "Full screen"}
+                    onClick={toggleFullscreen}
+                  >
+                    <Icon name={full ? "shrink" : "expand"} />
+                  </button>
+                </>
+              )}
+            </div>
+          )}
         </footer>
       </div>
       {hmi === "open" && (

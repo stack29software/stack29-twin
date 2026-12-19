@@ -1,7 +1,8 @@
 .twin .challenge {
   position: absolute;
-  right: 0;
-  bottom: 66px;
+  inset-inline: 0;
+  width: max-content;
+  margin-inline: auto;
   pointer-events: auto;
   color: #182d40;
 }
@@ -52,6 +53,7 @@
   backdrop-filter: blur(3px);
 }
 .twin .challengeTop {
+  min-height: 44px;
   background: #162b3c;
   color: white;
   padding: 8px 10px 8px var(--inset);
@@ -195,25 +197,15 @@
   accent-color: #14775e;
   margin-top: 20px;
 }
-@media (max-width: 830px) {
-  .twin footer:has(.challenge) {
-    flex-direction: column;
-    align-items: center;
-    gap: 10px;
-  }
-  .twin .challenge {
-    position: static;
-  }
-  .twin footer:has(.challenge) .caption {
-    align-self: flex-start;
-  }
-  .twin footer:has(.challenge) .dimensions {
-    display: none;
-  }
+.twin header:has(.challenge) ~ .debugToggle {
+  top: calc(var(--gap) + 64px);
 }
-@media (max-width: 830px) and (max-height: 700px) {
-  .twin footer:has(.challenge) .caption {
-    display: none;
+@media (max-width: 960px) {
+  .twin .challenge {
+    top: calc(100% + 10px);
+  }
+  .twin header:has(.challenge) ~ .debugToggle {
+    top: calc(var(--gap) + 120px);
   }
 }
 @media (max-width: 420px) {

@@ -4,7 +4,15 @@ try {
   const page = await open(1280, 800);
   const button = (name) => page.getByRole("button", { name, exact: true });
   page.setDefaultTimeout(8000);
-  await button("Open recipes").click();
+  assert.equal(await page.getByRole("dialog").getByRole("button").count(), 1);
+  await button("Close").click();
+  assert.equal(await page.getByLabel(/Graphics quality/).count(), 0);
+  await page
+    .locator("header")
+    .getByRole("button", { name: "Run simulation" })
+    .waitFor();
+  await button("Open HMI").click();
+  await button("Recipes").click();
   await page.getByLabel(/Sensitivity · %/).fill("90");
   await button("Apply").click();
   await button("Return to 3D").click();

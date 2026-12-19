@@ -15,7 +15,8 @@ async function changed(page, action, label) {
   console.log(label, "OK");
 }
 async function reset(page) {
-  await page.getByText("Reset view").press("Enter");
+  await page.getByLabel("View controls").click();
+  await page.getByRole("button", { name: "Overview" }).press("Enter");
   await page.mouse.move(210, 230);
 }
 async function gesture(client, from, to) {
@@ -35,7 +36,7 @@ async function gesture(client, from, to) {
 }
 try {
   const page = await open(1440, 900);
-  await page.getByRole("button", { name: "Explore the cell" }).click();
+  await page.getByRole("button", { name: "Close", exact: true }).click();
   await shot(page, "desktop");
   await page.emulateMedia({ reducedMotion: "reduce" });
   const initial = await pixels(page);
@@ -50,11 +51,11 @@ try {
   assert.ok(initial.equals(await pixels(page)), "reset failed");
   console.log("rerender and keyboard reset OK");
   await drag(page, -384, -115, "right");
-  for (let i = 0; i < 4; i++) await page.getByLabel("Zoom in").click();
+  await page.mouse.wheel(0, -800);
   await page.mouse.move(610, 395);
   await page.close();
   const phone = await open(390, 844, 3);
-  await phone.getByRole("button", { name: "Explore the cell" }).click();
+  await phone.getByRole("button", { name: "Close", exact: true }).click();
   await phone.emulateMedia({ reducedMotion: "reduce" });
   const client = await phone.context().newCDPSession(phone);
   await changed(
@@ -95,6 +96,8 @@ try {
     "pinch zoom",
   );
   await phone.setViewportSize({ width: 844, height: 390 });
+  assert.equal(await phone.getByLabel(/Graphics quality/).count(), 0);
+  await phone.goto(url + "?stats=1");
   for (const [name, cap] of [
     ["low", 1],
     ["high", 2],
