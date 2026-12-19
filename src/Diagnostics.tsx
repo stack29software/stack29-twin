@@ -1,3 +1,4 @@
+import {profiles,modes,hardware,motionBlur} from "./sim/vision";
 import { TrackingPanel } from "./TrackingPanel";
 import { useEffect, useReducer, useState, type ReactNode } from "react";
 import { defects, type Defect, type Condition } from "./sim/quality";
@@ -20,6 +21,7 @@ export function Diagnostics({
   stats: (node: HTMLPreElement | null) => void;
 }) {
   const [, redraw] = useReducer((n) => n + 1, 0);
+  const [seed,setSeed]=useState(String(runtime.sim.config.simulationSeed));
   const [notice, setNotice] = useState("");
   const [preview, setPreview] = useState(false);
   const [defect, setDefect] = useState<Defect>(defects[0]);
@@ -48,7 +50,12 @@ export function Diagnostics({
     o = s.outputs;
   const { sequence: seq, station } = sim,
     target = seq.target;
-  const { physical, timeUse, rejection } = sim.measurements.snapshot();
+  const { physical, timeUse, rejection,quality,inspection:metrics,controller } = sim.measurements.snapshot();
+  const model=d.inspectionModel,edge=inspection.edge;
+  const pending=sim.tracking.active.find(t=>t.inspection==="Pending");
+  const margin=pending?sim.tracking.decisionTime(pending):metrics.lastMarginSeconds;
+  const pct=(v:number|null)=>v===null?"—":(v*100).toFixed(2)+"%";
+  const mean=(total:number)=>inspection.completed?(total/inspection.completed).toFixed(1)+" ms":"—";
   const mm = (m?: number) =>
     m === undefined ? "—" : (m * 1000).toFixed(1) + " mm";
   const yes = (b: boolean) => (b ? "Yes" : "No");
@@ -205,6 +212,44 @@ export function Diagnostics({
           </button>
         </div>
       </section>
+      <section>
+        <h2>Vision performance</h2>
+        <details open>
+         <summary>Illustrative assumptions</summary>
+         <label>Provider<select value={model.mode} onChange={e=>run(()=>model.mode=modes[e.target.selectedIndex])}>{modes.map(n=><option key={n}>{n}</option>)}</select></label>
+         <label>Profile<select value={model.profile} onChange={e=>run(()=>{model.profile=profiles[e.target.selectedIndex];inspection.useProfile()})}>{profiles.map(n=><option key={n}>{n}</option>)}</select></label>
+         <label>Edge hardware<select disabled={!!inspection.busy} value={model.hardware} onChange={e=>run(()=>model.hardware=hardware[e.target.selectedIndex])}>{hardware.map(n=><option key={n}>{n}</option>)}</select></label>
+         <label className="reading">Sensitivity <output>{Math.round(model.sensitivity*100)}%</output><input type="range" min={0} max={100} value={model.sensitivity*100} onChange={e=>run(()=>model.sensitivity=e.target.valueAsNumber/100)}/></label>
+         <label className="reading">Exposure <output>{(model.exposureSeconds*1000).toFixed(1)} ms</output><input type="range" min={0.1} max={10} step={0.1} value={model.exposureSeconds*1000} onChange={e=>run(()=>model.exposureSeconds=e.target.valueAsNumber/1000)}/></label>
+         <label className="reading">Illumination <output>{Math.round(model.illumination*100)}%</output><input type="range" min={0} max={200} value={model.illumination*100} onChange={e=>run(()=>model.illumination=e.target.valueAsNumber/100)}/></label>
+         <small>Exposure, lighting and sensitivity affect classification in Condition-dependent mode.</small>
+         <label className="reading">Incoming defects <output>{Math.round(production.probability*100)}%</output><input type="range" min={0} max={100} value={production.probability*100} disabled={!production.random} onChange={e=>run(()=>production.probability=e.target.valueAsNumber/100)}/></label>
+         <label>Scenario seed <input type="number" value={seed} onChange={e=>setSeed(e.target.value)}/></label>
+         <button className="wide" disabled={!seed||!Number.isSafeInteger(Number(seed))} onClick={()=>run(()=>{d.simulationSeed=d.defectSeed=Number(seed);runtime.changeRecipe(recipe.expected.variant);setInserted("")})}>Restart with seed</button>
+        </details>
+        <Row label="Speed / blur now">{m.speed.toFixed(3)} m/s · {mm(motionBlur(m.speed,model.exposureSeconds))}</Row>
+        <Row label="Relative exposure">{(model.illumination*model.exposureSeconds/model.referenceSeconds).toFixed(2)}×</Row>
+        <Row label="Last capture blur">{mm(edge?.latest?.blur)}</Row>
+        <Row label="Workers / queue">{edge?.occupied} / {model.devices[model.hardware].workers} · {edge?.queued} / {model.queueCapacity}</Row>
+        <Row label="Dropped / timeout">{edge?.dropped} / {counts.Timeout}</Row>
+        <Row label="Mean processing">{mean(inspection.timing.processingMs)}</Row>
+        <Row label="Mean queue wait">{mean(inspection.timing.queueMs)}</Row>
+        <Row label="Mean response">{mean(inspection.timing.responseMs)}</Row>
+        <Row label={pending?"Remaining decision time":"Last decision margin"}>{margin===null?"—":(margin*1000).toFixed(0)+" ms"}</Row>
+        <Row label="Missed deadlines">{controller.missedDeadlines}</Row>
+        <details>
+          <summary>Independent quality · run totals</summary>
+          <Row label="Defect detection">{pct(quality.detectionRate)}</Row>
+          <Row label="False rejection">{pct(quality.falseRejectionRate)}</Row>
+          <Row label="False acceptance">{pct(quality.falseAcceptanceRate)}</Row>
+          <Row label="Valid coverage">{pct(quality.coverage)}</Row>
+          <Row label="Precision / accuracy">{pct(quality.precision)} / {pct(quality.accuracy)}</Row>
+          <Row label="No read / timeout">{pct(quality.noReadRate)} / {pct(quality.timeoutRate)}</Row>
+          <Row label="Escaped defects">{physical.defectiveDischarged}</Row>
+          <Row label="Good packs rejected">{physical.falseRejections}</Row>
+          <Row label="Wrong pack rejected">{physical.incorrectProductRejections}</Row>
+        </details>
+      </section>
       <TrackingPanel runtime={runtime} redraw={redraw} />
       <section className="inspection">
         <h2>
@@ -317,20 +362,6 @@ export function Diagnostics({
           />
           Random defects
         </label>
-        <label className="reading">
-          Defect rate{" "}
-          <output>{Math.round(production.probability * 100)}%</output>
-          <input
-            type="range"
-            min={0}
-            max={100}
-            value={Math.round(production.probability * 100)}
-            disabled={!production.random}
-            onChange={(e) =>
-              run(() => (production.probability = e.target.valueAsNumber / 100))
-            }
-          />
-        </label>
         <label>
           Next defect
           <select
@@ -362,7 +393,7 @@ export function Diagnostics({
             : inserted}
         </small>
         <label className="reading">
-          Latency <output>{inspection.latencyMs} ms</output>
+          Base latency <output>{inspection.latencyMs} ms</output>
           <input
             type="range"
             min={0}
@@ -374,6 +405,7 @@ export function Diagnostics({
             }
           />
         </label>
+        {inspection.overridden&&<button onClick={()=>run(()=>inspection.useProfile())}>Use profile timing</button>}
         <button
           className="wide"
           onClick={() =>

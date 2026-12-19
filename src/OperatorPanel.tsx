@@ -1,3 +1,4 @@
+import {profiles,type Profile} from "./sim/vision";
 import { CellPlan, PneumaticPlan } from "./CellSchematic";
 import { thumbnail } from "./model/pack";
 import { schedule, filters } from "./sim/schedule";
@@ -429,21 +430,25 @@ function Drive({ s, send }: { s: ControllerStatus; send: Action }) {
 }
 function Recipes({ s, send }: { s: ControllerStatus; send: Action }) {
   const r = s.recipe;
-  const [choice, select] = useState(r.active);
+  const [choice, select] = useState(r.staged??r.active);
   const product = r.products.find((p) => p.variant === choice)!;
-  const original = r.settings[choice] ?? r.defaults;
+  const original = {...(r.settings[choice] ?? r.defaults),...(choice===r.active?r.inspection:{})};
   const fields = (v: RecipeSettings) => [
     String(+v.hz.toFixed(4)),
     String(v.feedSeconds),
     String(Math.round(v.spacing * 1000)),
+    String(Number(((v.exposureSeconds??0.002)*1000).toFixed(3))),
+    String(Number(((v.sensitivity??0.75)*100).toFixed(2))),
+    v.profile??"Balanced",
   ];
   const [draft, set] = useState<string[] | null>(null);
-  const values = draft ?? fields(original);
+  const values = r.stagedSettings?fields(r.stagedSettings):draft ?? fields(original);
   const pending = !!draft || choice !== r.active;
   const value = {
     hz: Number(values[0]),
     feedSeconds: Number(values[1]),
     spacing: Number(values[2]) / 1000,
+    exposureSeconds:Number(values[3])/1000,sensitivity:values[4]===""?NaN:Number(values[4])/100,profile:values[5] as Profile,
   };
   const error = recipeError(
     value,
@@ -458,7 +463,11 @@ function Recipes({ s, send }: { s: ControllerStatus; send: Action }) {
   useEffect(() => {
     thumbnail(pack.current!, choice);
   }, [choice]);
-  const ready = s.cleared && s.canConfigure;
+  const change=choice!==r.active;
+  const needsClear=change&&!(s.cleared&&s.canConfigure);
+  const ready=r.available&&!r.staged&&(!needsClear||s.inputs.SA01_Auto);
+  const staged=r.staged;
+
   return (
     <>
       <div className="sectionTitle">
@@ -470,7 +479,7 @@ function Recipes({ s, send }: { s: ControllerStatus; send: Action }) {
           <label>
             Product variant
             <select
-              value={choice}
+              disabled={!!staged} value={choice}
               onChange={(e) => {
                 select(r.products[e.target.selectedIndex].variant);
                 set(null);
@@ -512,7 +521,7 @@ function Recipes({ s, send }: { s: ControllerStatus; send: Action }) {
         <div>
           <div className="sectionTitle">
             <h3>{pending ? "Pending changes" : "Recipe settings"}</h3>
-            <button
+            <button disabled={!!staged}
               onClick={() => {
                 set(fields(r.defaults));
                 notify("");
@@ -524,7 +533,7 @@ function Recipes({ s, send }: { s: ControllerStatus; send: Action }) {
           {[
             "Conveyor frequency · Hz",
             "Feed interval · s",
-            "Minimum gap · mm",
+            "Minimum gap · mm","Exposure · ms","Sensitivity · %",
           ].map((label, k) => (
             <label className="param" key={label}>
               <span>
@@ -533,7 +542,7 @@ function Recipes({ s, send }: { s: ControllerStatus; send: Action }) {
               </span>
               <input
                 type="number"
-                step={k === 2 ? 1 : 0.01}
+                disabled={!!staged} step={k===2||k===4?1:0.01}
                 value={values[k]}
                 onChange={(e) => {
                   set(values.map((v, j) => (j === k ? e.target.value : v)));
@@ -542,10 +551,13 @@ function Recipes({ s, send }: { s: ControllerStatus; send: Action }) {
               />
             </label>
           ))}
+          <label className="param"><span>Inspection profile<small>Saved {fields(original)[5]}</small></span>
+          <select disabled={!!staged} value={values[5]} onChange={e=>{set([...values.slice(0,5),e.target.value]);notify("")}}>{profiles.map(name=><option key={name}>{name}</option>)}</select></label>
           {error && <p role="alert">{error}</p>}
           <div className="apply">
             <button
               onClick={() => {
+                if(staged)send({type:"cancelRecipe"});
                 select(r.active);
                 set(null);
                 notify("");
@@ -558,10 +570,10 @@ function Recipes({ s, send }: { s: ControllerStatus; send: Action }) {
               disabled={!pending || !!error || !ready}
               onClick={() => {
                 if (
-                  send({ type: "recipe", variant: choice, settings: value })
+                  send({ type: "recipe", variant: choice, settings: value,stage:needsClear })
                 ) {
                   set(null);
-                  notify("Recipe applied. Start to run.");
+                  notify(needsClear?"":s.productionEnabled?"Recipe applied.":"Recipe applied. Press Start to run.");
                 } else notify("Check the settings and line status.");
               }}
             >
@@ -570,23 +582,12 @@ function Recipes({ s, send }: { s: ControllerStatus; send: Action }) {
           </div>
           <div className="clearLine">
             <p>
-              {s.reject.fault
-                ? "Resolve active faults first."
-                : !s.inputs.SA01_Auto && !s.cleared
-                  ? "Select Auto to clear the line."
-                  : s.draining
-                    ? s.productionEnabled
-                      ? "Feed inhibited. The cell stops when clear."
-                      : "Press Start to finish clearing."
-                    : s.reject.active
-                      ? "Wait for the rejection cycle to finish."
-                      : !s.cleared
-                        ? "Clear the line before applying. New feeds stop while the current packs leave."
-                        : !s.canConfigure
-                          ? "Wait for standstill and cylinder home."
-                          : "Line clear · Stopped"}
+              {s.reject.fault?"Resolve active faults first.":s.reject.active?"Wait for the current rejection cycle to finish.":staged||s.draining?
+              (staged?staged+" queued. ":"")+(s.setpoint.requestedHz===0?"Set a positive frequency on Drive.":s.productionEnabled?"Feed inhibited. The cell stops when clear.":"Press Start to finish clearing."):
+              needsClear?!s.inputs.SA01_Auto?"Select Auto to clear the line.":"Apply queues this variant, stops feeding and switches after the line clears and stops.":
+              !r.available?"Finish the active command first.":change?"Line clear. Apply the new variant.":"Settings apply to future feeds and inspections. Existing results stay unchanged."}
             </p>
-            {!s.cleared && !s.draining && (
+            {!staged &&!s.cleared && !s.draining && (
               <button
                 disabled={
                   !s.inputs.SA01_Auto || !!s.reject.fault || s.reject.active
@@ -688,9 +689,10 @@ function Vision({
               </b>
             </p>
             <p>
-              Processing <b>{r ? r.processingMs.toFixed(1) + " ms" : "—"}</b>
+              Process / response <b>{r ? r.processingMs.toFixed(1) + " / "+(r.responseMs??r.processingMs).toFixed(1)+" ms" : "—"}</b>
             </p>
           </div>
+          <div className="driveData"><b>{s.recipe.inspection.profile}</b><span>{(s.recipe.inspection.exposureSeconds*1000).toFixed(2)} ms exposure</span><span>{Math.round(s.recipe.inspection.sensitivity*100)}% sensitivity</span></div>
           <div className="inspectionTotals">
             {[
               ["Completed", v.completed],

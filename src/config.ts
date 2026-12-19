@@ -1,3 +1,4 @@
+import {visionDefaults,validateModel,type VisionModel} from "./sim/vision.ts";
 export type Point = [number, number, number];
 export type Variant = "Original" | "Orange" | "Mint" | "Raspberry";
 export interface ProductDefinition {
@@ -104,6 +105,7 @@ export interface Dimensions {
   decelerationSeconds: number;
   speed: number;
   sku: Variant;
+  inspectionModel:VisionModel;
   inspectionMs: number;
   inspectionTimeoutMs: number;
   positionTolerance: number;
@@ -136,6 +138,7 @@ export const dimensions: Dimensions = {
   feedJitterSeconds: 0,
   inspectionJitterMs: 0,
   defectRate: 0.1,
+  inspectionModel:visionDefaults,
   inspectionMs: 120,
   inspectionTimeoutMs: 3000,
   maxProducts: 8,
@@ -170,7 +173,9 @@ export const dimensions: Dimensions = {
   footHeight: 0.104,
   cabinet: [0.72, 1.58, 0.395],
 };
+export const productionScenario:Dimensions={...dimensions,defectRate:0.02,inspectionModel:{...structuredClone(visionDefaults),mode:"Condition-dependent"}};
 export function layout(d: Dimensions) {
+  validateModel(d.inspectionModel);
   if (
     !(d.inspectionTimeoutMs > 0 && Number.isFinite(d.inspectionTimeoutMs)) ||
     !Number.isSafeInteger(d.simulationSeed) ||

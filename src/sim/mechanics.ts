@@ -13,6 +13,8 @@ export interface DriveFeedback {
 export interface MechanicalState extends DriveFeedback {
   speed: number;
   acceleration: number;
+  rampSeconds:number;
+  startSpeed:number;
   travel: number;
   previousTravel: number;
   gearboxRPM: number;
@@ -32,7 +34,7 @@ export function mechanics(d: Layout, speed: number): MechanicalState {
     fault: false,
     referenceHz: speed / d.metresPerHz,
     actualHz: speed / d.metresPerHz,
-    acceleration: 0,
+    acceleration: 0,rampSeconds:0,startSpeed:speed,
     travel: 0,
     previousTravel: 0,
     motorRPM: (d.ratedRPM * speed) / (d.ratedHz * d.metresPerHz),
@@ -84,6 +86,7 @@ export function advanceDrive(
   m.gearboxRPM = m.motorRPM / d.ratio;
   m.driveRPM = m.gearboxRPM;
   m.speed = (m.driveRPM * Math.PI * d.driveDiameter) / 60;
+  m.rampSeconds=ramp;m.startSpeed=before;
   m.acceleration = (m.speed - before) / dt;
   m.previousTravel = m.travel;
   // Integrate the ramp and any constant-speed remainder of the same scan.

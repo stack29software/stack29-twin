@@ -183,6 +183,9 @@ function print(p: ProductDefinition, a: Appearance) {
     if (a.barcode) barcode(c, a.barcode);
     trace(c, p, a.batch);
     if (a.label) label(c, a.label, a.angle);
+    if(a.damaged){
+      c.strokeStyle="#e5d6b3";c.lineWidth=9;c.stroke(new Path2D("M108 401l81 59 38-7 61 52M133 430l74 51 27-3 27 29"));
+    }
     if (a.crushed) {
       // Split fibres and pressure creases around the collapsed top flap.
       for (const [path, color, width] of [

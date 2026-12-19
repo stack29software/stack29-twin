@@ -8,6 +8,7 @@ export const defects = [
   "Incorrect variant",
   "Missing batch",
   "Crushed corner",
+  "Damaged packaging",
 ] as const;
 export type Defect = (typeof defects)[number];
 export type Condition = Defect | "Good";
@@ -24,6 +25,7 @@ export interface Appearance {
   readonly label: readonly [number, number] | null;
   readonly angle: number;
   readonly crushed: boolean;
+  readonly damaged:boolean;
 }
 
 export function recipeFor(d: Layout, variant: Variant): Recipe {
@@ -63,21 +65,23 @@ function appearance(
           ? [p.label[0] - 0.116, p.label[1] + 0.044]
           : p.label,
     angle: shifted ? -0.24 : 0,
+    damaged:condition==="Damaged packaging",
     crushed: condition === "Crushed corner",
   };
 }
 
 // Index timing noise by event ordinal, never by scan count or failed feed
 // attempts. Feed and inspection use distinct streams and never draw defects.
+const streams={feed:0x5b31ad27,inspection:0x14d2a38b,occurrence:0x180c1073,kind:0x46292d81,variant:0x9304bea7,severity:0x31de125b,alignment:0xc5a17723,classify:0x43d90bea,read:0x81a1f509,error:0x38ee0579};
 export function jitter(
   seed: number,
-  stream: "feed" | "inspection",
+  stream: keyof typeof streams,
   ordinal: number,
   amplitude: number,
 ) {
   if (!amplitude) return 0;
   let x =
-    (seed ^ (stream === "feed" ? 0x5b31ad27 : 0x14d2a38b)) +
+    (seed ^ streams[stream]) +
     Math.imul(ordinal, 0x9e3779b9);
   x = Math.imul(x ^ (x >>> 16), 0x21f0aaad);
   x = Math.imul(x ^ (x >>> 15), 0x735a2d97);
@@ -89,6 +93,8 @@ export class Production {
   readonly good: Appearance;
   private readonly prints = new Map<Condition, Appearance>();
   private seed: number;
+  private serial=0;
+  private variants:Appearance[];
   random = true;
   probability: number;
   next: Condition | null = null;
@@ -100,6 +106,7 @@ export class Production {
     this.seed = d.defectSeed >>> 0;
     this.probability = d.defectRate;
     this.good = appearance(d, this.recipe, "Good");
+    this.variants=d.skus.filter(p=>p.variant!==variant).map(p=>({...this.good,variant:p.variant}));
     this.prints.set("Good", this.good);
     for (const defect of defects)
       this.prints.set(defect, appearance(d, this.recipe, defect));
@@ -107,6 +114,7 @@ export class Production {
   changeVariant(d: Layout, variant: Variant) {
     const next = new Production(d, variant);
     next.seed = this.seed;
+    next.serial=this.serial;
     next.random = this.random;
     next.probability = this.probability;
     next.next = this.next;
@@ -116,12 +124,9 @@ export class Production {
   }
   reset(seed: number) {
     this.seed = seed >>> 0;
+    this.serial=0;
     this.next = null;
     this.consecutive = 0;
-  }
-  private draw() {
-    this.seed = (Math.imul(this.seed, 1664525) + 1013904223) >>> 0;
-    return this.seed / 4294967296;
   }
   take() {
     const forced = this.next;
@@ -130,15 +135,17 @@ export class Production {
       this.consecutive = 0;
       this.next = null;
     }
-    // Always consume this product's two draws, even on manual overrides.
-    const chance = this.draw(),
-      kind = this.draw();
+    const n=++this.serial;
+    const chance=0.5+jitter(this.seed,"occurrence",n,0.5),kind=0.5+jitter(this.seed,"kind",n,0.5);
     if (forced) return this.prints.get(forced)!;
     if (!this.random || chance >= this.probability) return this.good;
     let pick = kind * this.weights.reduce((a, b) => a + b, 0);
     for (let i = 0; i < defects.length; i++) {
       pick -= this.weights[i];
-      if (pick < 0) return this.prints.get(defects[i])!;
+      if(pick<0){
+        if(defects[i]==="Incorrect variant")return this.variants[Math.floor((0.5+jitter(this.seed,"variant",n,0.5))*this.variants.length)];
+        return this.prints.get(defects[i])!;
+      }
     }
     return this.good;
   }
