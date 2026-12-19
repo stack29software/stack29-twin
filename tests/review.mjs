@@ -35,6 +35,7 @@ async function gesture(client, from, to) {
 }
 try {
   const page = await open(1440, 900);
+  await page.getByRole("button", { name: "Explore the cell" }).click();
   await shot(page, "desktop");
   await page.emulateMedia({ reducedMotion: "reduce" });
   const initial = await pixels(page);
@@ -53,6 +54,7 @@ try {
   await page.mouse.move(610, 395);
   await page.close();
   const phone = await open(390, 844, 3);
+  await phone.getByRole("button", { name: "Explore the cell" }).click();
   await phone.emulateMedia({ reducedMotion: "reduce" });
   const client = await phone.context().newCDPSession(phone);
   await changed(

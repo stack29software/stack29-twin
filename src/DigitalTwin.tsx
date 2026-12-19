@@ -1,4 +1,5 @@
 import { OperatorPanel } from "./OperatorPanel";
+import { Challenge } from "./Challenge";
 import { Diagnostics } from "./Diagnostics";
 import { Runtime } from "./runtime";
 import { Component, useEffect, useRef, useState, type ReactNode } from "react";
@@ -100,20 +101,35 @@ export function DigitalTwin() {
   const [lost, setLost] = useState(false);
   const [hmi, setHmi] = useState<"closed" | "travel" | "open">("closed");
   const wasExploring = useRef(false);
+  const [recipes, setRecipes] = useState(false);
   function open() {
+    inspect(false);
+  }
+  function inspect(showRecipes: boolean) {
     if (!runtime.sim.state.inputs.QS01_Power) {
       runtime.preset?.("Control cabinet");
       return;
     }
-    if (hmi !== "closed" || !nav.current) return;
+    if (hmi !== "closed") return;
+    setRecipes(showRecipes);
     runtime.clearPreview();
     runtime.refresh();
     wasExploring.current = exploring;
     setPanel(null);
+    if (!nav.current) {
+      setHmi("open");
+      return;
+    }
     setHmi("travel");
+    cameraTravel.current = true;
     nav.current.inspect(() => setHmi("open"));
   }
   function exit() {
+    if (!nav.current || !cameraTravel.current) {
+      setHmi("closed");
+      return;
+    }
+    cameraTravel.current = false;
     setHmi("travel");
     nav.current?.exit(() => {
       setExploring(wasExploring.current);
@@ -127,6 +143,7 @@ export function DigitalTwin() {
     nav.current?.reset();
   }
   const nav = useRef<Navigation>(null);
+  const cameraTravel = useRef(false);
   const container = useRef<HTMLElement>(null);
   const menus = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -300,6 +317,11 @@ export function DigitalTwin() {
               {mm(dimensions.surface)} height
             </div>
           </div>
+          {!diagnostics &&
+            params.get("stats") !== "1" &&
+            params.get("stress") !== "1" && (
+              <Challenge sim={runtime.sim} edit={() => inspect(true)} />
+            )}
           <div className="surface toolbar">
             <button
               aria-label="Zoom out"
@@ -341,6 +363,7 @@ export function DigitalTwin() {
       </div>
       {hmi === "open" && (
         <OperatorPanel
+          recipes={recipes}
           port={runtime.operator}
           drawInspection={runtime.drawInspection}
           subscribe={runtime.subscribe}

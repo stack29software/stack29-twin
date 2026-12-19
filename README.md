@@ -1,4 +1,6 @@
-# Stack29 digital twin · Phase 1I
+# Stack29 digital twin
+
+The regular viewer opens with the production challenge. Choose **Open recipes**, edit the controls, select **Apply**, then **Return to 3D** and **Run simulation**. Each attempt compares the applied settings with the standard eight-hour shift under the same seeded conditions. The percentage is the change in net contribution relative to standard. A higher result only wins if the operating limits are met. **Last result** recalls the latest completed attempt until reload. Diagnostics and performance views skip the challenge.
 
 ## Accelerated evaluation
 

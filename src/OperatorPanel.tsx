@@ -1072,12 +1072,14 @@ function Alarms({ s, send }: { s: ControllerStatus; send: Action }) {
 }
 
 export function OperatorPanel({
+  recipes = false,
   port,
   drawInspection,
   subscribe,
   exit,
   resume,
 }: {
+  recipes?: boolean;
   port: OperatorPort;
   drawInspection: DrawInspection;
   subscribe: (update: () => void) => () => void;
@@ -1085,7 +1087,7 @@ export function OperatorPanel({
   resume: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [page, setPage] = useState<Page>("Overview");
+  const [page, setPage] = useState<Page>(recipes ? "Recipes" : "Overview");
   const [s, set] = useState(() => port.read());
   const body = useRef<HTMLDivElement>(null);
   useEffect(() => {
