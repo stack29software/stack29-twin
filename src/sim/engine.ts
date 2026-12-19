@@ -2,6 +2,7 @@ import { Encoder } from "./encoder.ts";
 import { ProductTracker } from "./tracking.ts";
 import type { TrackingComparison } from "./comparison.ts";
 import { Inspections, type InspectionProvider } from "./inspection.ts";
+import { ProductionMeasurements } from "./measurements.ts";
 import { Production } from "./quality.ts";
 import { ProcessHistory } from "./operator.ts";
 import { machine, type Layout, type Variant } from "../config.ts";
@@ -78,6 +79,7 @@ function initial(
     StackLight_Amber: false,
     StackLight_Red: false,
   };
+  controller.reset?.();
   const mode = controller.scan(
     inputs,
     { command: "start", speed: d.speed },
@@ -112,6 +114,8 @@ export class Simulation {
   private ack: number | null = null;
   private controller: Controller;
   private feeder: Feeder;
+  private lensPack?: Product;
+  measurements: ProductionMeasurements;
   private tick = 0;
   private accumulator = 0;
   private epoch = 0;
@@ -140,17 +144,15 @@ export class Simulation {
     this.requests = { command: null, speed: d.speed };
     this.encoder = new Encoder(d.encoder);
     this.production = new Production(d);
-    this.feeder = new Feeder(d, this.production);
+    this.measurements = new ProductionMeasurements(d.speed > 0);
+    this.feeder = new Feeder(d, this.production, this.measurements);
     this.inspection = new Inspections(
       d.inspectionMs,
       d.inspectionTimeoutMs,
-      // Plant-side observation at the lens. A tracking ID never indexes the feeder.
-      () =>
-        this.feeder.products.find(
-          (p) =>
-            Math.abs(p.x - d.vision.x) <= (d.vision.fovWidth - d.pack[0]) / 2,
-        )?.appearance,
+      () => this.lensPack?.appearance,
       provider,
+      d.simulationSeed,
+      d.inspectionJitterMs,
     );
     this.state = initial(d, this.feeder, controller);
     this.tracking = new ProductTracker(
@@ -231,7 +233,8 @@ export class Simulation {
     this.paused = false;
     this.multiplier = 1;
     this.requests = { command: null, speed: this.config.speed };
-    this.feeder = new Feeder(this.config, this.production);
+    this.measurements = new ProductionMeasurements(this.config.speed > 0);
+    this.feeder = new Feeder(this.config, this.production, this.measurements);
     this.state = initial(this.config, this.feeder, this.controller);
     this.encoder.reset();
     this.tracking = new ProductTracker(
@@ -290,7 +293,7 @@ export class Simulation {
     if (prior === "Starting" && s.mode === "Changing speed")
       s.mode = "Starting";
     this.requests.command = null;
-    advanceDrive(d, m, s.outputs);
+    const runningPortion = advanceDrive(d, m, s.outputs);
     s.time = ++this.tick * d.stepSeconds;
     this.encoder.update(m.returnAngle, d.stepSeconds);
     this.feeder.advance(m.travel);
@@ -330,7 +333,13 @@ export class Simulation {
     const request = this.tracking.sample(i, s.time);
     i.Inspection_Trigger = !!request;
     i.Inspection_TriggerId = request?.requestId ?? 0;
-    if (request)
+    if (request) {
+      // Resolve the physical pack at the lens independently of the tracking ID.
+      this.lensPack = s.products.find(
+        (p) =>
+          Math.abs(p.x - d.vision.x) <= (d.vision.fovWidth - d.pack[0]) / 2,
+      );
+      this.measurements.acquire(request, this.lensPack?.id, s.time);
       this.inspection.acquire(
         request.requestId!,
         request.id,
@@ -338,10 +347,20 @@ export class Simulation {
         request.triggerTime,
         s.time,
       );
-    this.inspection.advance(s.time, i);
+      this.lensPack = undefined;
+    }
+    const result = this.inspection.advance(s.time, i);
     this.tracking.reconcile(i);
+    this.measurements.scan(
+      s.time,
+      m.travel,
+      m.running,
+      runningPortion,
+      this.tracking.counts,
+      result,
+    );
     this.comparison?.update(this.tracking, s.products, s.time);
-    this.feeder.discharge();
+    this.feeder.discharge(s.time);
     this.feeder.feed(s.time, m.travel, m.speed);
     this.publishCounts();
     s.inputs.Drive_ActualSpeed = m.speed;
@@ -358,11 +377,22 @@ export class Simulation {
   }
   advance(seconds: number) {
     if (this.paused || this.hidden || !(seconds > 0)) return 0;
+    return this.consume(Math.min(0.25, seconds) * this.multiplier, 25);
+  }
+  // Simulated seconds, independent of the viewer's playback rate and frame budget.
+  runFor(seconds: number) {
+    if (!Number.isFinite(seconds) || seconds < 0)
+      throw RangeError("Invalid simulation duration");
+    if (this.paused || this.hidden) return 0;
+    return this.consume(seconds, Infinity);
+  }
+  private consume(seconds: number, limit: number) {
     const dt = this.config.stepSeconds;
-    this.accumulator += Math.min(0.25, seconds) * this.multiplier;
-    const due = Math.floor((this.accumulator + 1e-12) / dt);
-    this.accumulator = Math.max(0, this.accumulator - due * dt);
-    const n = Math.min(25, due);
+    const elapsed = this.accumulator + seconds;
+    const due = Math.floor((elapsed + 1e-12) / dt);
+    if (!Number.isSafeInteger(due)) throw RangeError("Invalid scan count");
+    this.accumulator = Math.max(0, elapsed - due * dt);
+    const n = Math.min(limit, due);
     for (let i = 0; i < n; i++) this.scan();
     return n;
   }

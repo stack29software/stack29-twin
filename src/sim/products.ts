@@ -1,4 +1,4 @@
-import type { Production, Appearance } from "./quality.ts";
+import { jitter, type Production, type Appearance } from "./quality.ts";
 import type { Layout } from "../config.ts";
 
 export interface Product {
@@ -11,7 +11,14 @@ export interface Product {
   appearance: Appearance;
 }
 
+interface ProductEvents {
+  introduce(id: number, defective: boolean, time: number): void;
+  discharge(id: number, time: number): void;
+}
+
 export class Feeder {
+  private readonly events: ProductEvents;
+  private interval = 0;
   products: Product[] = [];
   introduced = 0;
   discharged = 0;
@@ -21,7 +28,8 @@ export class Feeder {
   private d: Layout;
   private readonly production: Production;
   private readonly spare: Product[] = [];
-  constructor(d: Layout, production: Production) {
+  constructor(d: Layout, production: Production, events: ProductEvents) {
+    this.events = events;
     this.production = production;
     this.d = d;
     // Ordered downstream to upstream. Original PK identifiers follow the model.
@@ -29,7 +37,7 @@ export class Feeder {
     this.products.reverse();
     this.advance(0);
   }
-  private add(kind: number, x: number, travel: number) {
+  private add(kind: number, x: number, travel: number, time = 0) {
     const pack = this.spare.pop() ?? ({} as Product);
     pack.id = ++this.serial;
     pack.kind = kind;
@@ -39,6 +47,19 @@ export class Feeder {
     pack.appearance = this.production.take();
     this.products.push(pack);
     this.introduced++;
+    this.events.introduce(
+      pack.id,
+      pack.appearance !== this.production.good,
+      time,
+    );
+    this.interval =
+      this.d.feedSeconds +
+      jitter(
+        this.d.simulationSeed,
+        "feed",
+        this.serial + 1,
+        this.d.feedJitterSeconds,
+      );
   }
   private half(kind: number) {
     return this.d.productSizes[kind][0] / 2;
@@ -54,20 +75,21 @@ export class Feeder {
       ahead = p;
     }
   }
-  discharge() {
+  discharge(time: number) {
     while (this.products.length && this.products[0].x >= this.d.end) {
+      this.events.discharge(this.products[0].id, time);
       this.spare.push(this.products.shift()!);
       this.discharged++;
     }
     if (this.products.length) this.products[0].gap = null;
   }
   feed(time: number, travel: number, speed: number, manual = false) {
-    const { tailX, maxProducts, feedSeconds, spacing } = this.d;
+    const { tailX, maxProducts, spacing } = this.d;
     if (
       !manual &&
       (!this.automatic ||
         speed <= 0 ||
-        time - this.lastFeed + 1e-10 < feedSeconds)
+        time - this.lastFeed + 1e-10 < this.interval)
     )
       return false;
     if (this.products.length >= maxProducts) return false;
@@ -77,7 +99,7 @@ export class Feeder {
       ? last.x - tailX - this.half(last.kind) - this.half(kind)
       : null;
     if (gap !== null && gap < spacing) return false;
-    this.add(kind, tailX, travel);
+    this.add(kind, tailX, travel, time);
     this.products.at(-1)!.gap = gap;
     this.lastFeed = time;
     return true;

@@ -87,6 +87,7 @@ function counts() {
     unrejected: 0,
     unresolved: 0,
     discrepancies: 0,
+    missedDeadlines: 0,
     startup: 0,
   };
 }
@@ -361,6 +362,7 @@ export class ProductTracker {
           (!t.inspection || t.inspection === "Pending")
         ) {
           t.decisionMissed = true;
+          this.counts.missedDeadlines++;
           this.issue("Decision deadline missed", t);
         }
       }

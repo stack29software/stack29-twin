@@ -42,6 +42,7 @@ export interface ControllerOutputs {
 export type OperatingState =
   "Stopped" | "Starting" | "Running" | "Changing speed" | "Stopping";
 export interface Controller {
+  reset?(): void;
   scan(
     inputs: Readonly<ControllerInputs>,
     requests: Readonly<OperatorRequests>,

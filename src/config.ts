@@ -43,7 +43,9 @@ function definitions(size: Point) {
   }
   return specs;
 }
+// JSON scenario input. Derive runtime geometry and functions with layout().
 export interface Dimensions {
+  // Fixed installation and simulation clock
   length: number;
   beltWidth: number;
   surface: number;
@@ -55,33 +57,18 @@ export interface Dimensions {
   minHz: number;
   maxHz: number;
   ratio: number;
-  accelerationSeconds: number;
-  decelerationSeconds: number;
   speedLimit: number;
-  speed: number;
   stepSeconds: number;
-  pack: Point;
-  sku: Variant;
-  defectSeed: number;
-  defectRate: number;
-  inspectionMs: number;
-  inspectionTimeoutMs: number;
   visionFraction: number;
   rejectFraction: number;
   triggerFraction: number;
   encoderPPR: number;
   quadrature: number;
   encoderDirection: 1 | -1;
-  positionTolerance: number;
-  associationWindow: number;
-  rejectionTolerance: number;
-  decisionReserve: number;
   cameraHeight: number;
   verticalFov: number;
   cylinderSeconds: [number, number];
   maxProducts: number;
-  spacing: number;
-  feedSeconds: number;
   sensorFractions: [number, number];
   beamHeight: number;
   beamRadius: number;
@@ -89,6 +76,28 @@ export interface Dimensions {
   rail: number;
   footHeight: number;
   cabinet: Point;
+
+  // External production conditions
+  pack: Point;
+  defectSeed?: number;
+  defectRate: number;
+  spacing: number;
+  simulationSeed: number;
+  feedJitterSeconds: number;
+
+  // Tunable run settings
+  accelerationSeconds: number;
+  decelerationSeconds: number;
+  speed: number;
+  sku: Variant;
+  inspectionMs: number;
+  inspectionTimeoutMs: number;
+  positionTolerance: number;
+  associationWindow: number;
+  rejectionTolerance: number;
+  decisionReserve: number;
+  feedSeconds: number;
+  inspectionJitterMs: number;
 }
 export const dimensions: Dimensions = {
   length: 4,
@@ -109,7 +118,9 @@ export const dimensions: Dimensions = {
   stepSeconds: 0.01,
   pack: [0.18, 0.045, 0.11],
   sku: "Original",
-  defectSeed: 2901,
+  simulationSeed: 2901,
+  feedJitterSeconds: 0,
+  inspectionJitterMs: 0,
   defectRate: 0.1,
   inspectionMs: 120,
   inspectionTimeoutMs: 3000,
@@ -138,6 +149,24 @@ export const dimensions: Dimensions = {
   cabinet: [0.72, 1.58, 0.395],
 };
 export function layout(d: Dimensions) {
+  if (
+    !(d.inspectionTimeoutMs > 0 && Number.isFinite(d.inspectionTimeoutMs)) ||
+    !Number.isSafeInteger(d.simulationSeed) ||
+    !Number.isSafeInteger(d.defectSeed ?? d.simulationSeed) ||
+    !(
+      d.feedJitterSeconds >= 0 &&
+      d.feedJitterSeconds < d.feedSeconds &&
+      Number.isFinite(d.feedSeconds)
+    ) ||
+    !(
+      d.inspectionJitterMs >= 0 &&
+      Number.isFinite(d.inspectionJitterMs) &&
+      Number.isFinite(d.inspectionMs) &&
+      d.inspectionMs >= 0
+    ) ||
+    !(d.defectRate >= 0 && d.defectRate <= 1)
+  )
+    throw Error("Invalid scenario seed, timing or probability");
   const { length, beltWidth, surface, beltThickness, rail } = d;
   const drumRadius = d.driveDiameter / 2,
     radius = drumRadius + beltThickness;
@@ -309,6 +338,7 @@ export function layout(d: Dimensions) {
   const enclosure: Point = [-length / 2 - 0.11, 0, 1.158];
   return {
     ...d,
+    defectSeed: d.defectSeed ?? d.simulationSeed,
     radius,
     drumRadius,
     tailRadius,

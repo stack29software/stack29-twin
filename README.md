@@ -39,6 +39,20 @@ Select the physical CP-01 display or the **HMI** button. The camera frames the s
 - Toggle automatic feed, add one carton if space permits, inspect active positions, display beam paths and bounds, or reset counters. Manual placement is allowed while paused or stopped. New cartons keep distinct serial numbers across counter resets.
 - A hidden tab suspends simulation time. Reduced motion starts paused with a Play simulation button. In diagnostics use Resume instead.
 
+## Repeatable production scenarios
+
+Save a copy of `dimensions` as JSON and pass the parsed settings to `layout()`. The existing configuration separates machine characteristics, external conditions and tunable settings. `simulationSeed` drives independent feed, defect and inspection streams. Optional `defectSeed` pins the defect sequence. `feedJitterSeconds` and `inspectionJitterMs` set maximum timing variation in either direction and default to zero.
+
+```ts
+const sim = new Simulation(layout({ ...dimensions, simulationSeed: 417 }))
+sim.runFor(60)
+const report = sim.measurements.snapshot()
+```
+
+`runFor` uses the viewer's fixed scans without a frame cap or playback multiplier. It carries partial scans forward. Schedule identical requests at the same simulation times for comparisons. Only a full simulation reset clears the report, which includes the six initial packs and the latest 64 events.
+
+An inspection escape is a defective pack discharged without a Fail verdict. A missed rejection is a defective pack discharged despite a rejection request. Physical rejections and false rejections remain zero pending the 1F mechanism. Starts and stops count actual transitions after initialisation.
+
 ## Verify the production build
 
 ```sh

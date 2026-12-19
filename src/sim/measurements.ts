@@ -1,0 +1,211 @@
+import type { InspectionResult } from "./inspection.ts";
+import type { ProductTracker, Track } from "./tracking.ts";
+
+interface Stock {
+  id: number;
+  defective: boolean;
+  failed: boolean;
+  rejectRequired: boolean;
+}
+type Event = { time: number } & (
+  | { type: "introduced" | "discharged"; product: number; defective: boolean }
+  | { type: "acquired"; product?: number; request: number }
+  | {
+      type: "result";
+      product?: number;
+      request: number;
+      verdict: InspectionResult["status"];
+      late: boolean;
+      rejectRequired: boolean;
+    }
+  | { type: "started" | "stopped" }
+);
+
+// Plant-side observer. Keep ground truth only until exit and the last pending
+// reply, even if the feeder has already recycled the physical carton object.
+export class ProductionMeasurements {
+  private readonly active = new Map<number, Stock>();
+  private readonly pending = new Map<number, { stock?: Stock; track: Track }>();
+  private readonly recent: Event[] = [];
+  private readonly physical = {
+    introduced: 0,
+    defectiveIntroduced: 0,
+    discharged: 0,
+    goodDischarged: 0,
+    defectiveDischarged: 0,
+    escapedInspection: 0,
+    confirmedRejected: 0,
+    falseRejections: 0,
+  };
+  private readonly inspection = {
+    inspected: 0,
+    passed: 0,
+    failed: 0,
+    noRead: 0,
+    timeout: 0,
+    error: 0,
+    falsePasses: 0,
+    falseFailures: 0,
+    lateResults: 0,
+  };
+  private readonly controller = {
+    registered: 0,
+    accepted: 0,
+    rejectionRequests: 0,
+    trackingDiscrepancies: 0,
+    missedDeadlines: 0,
+    missedRejectionOpportunities: 0,
+  };
+  private readonly motion = {
+    starts: 0,
+    stops: 0,
+    totalSeconds: 0,
+    travelMetres: 0,
+  };
+  private running: boolean;
+  private since = 0;
+  private accumulatedRun = 0;
+
+  constructor(running: boolean) {
+    this.running = running;
+  }
+  private record(event: Event) {
+    if (this.recent.length === 64) this.recent.shift();
+    this.recent.push(event);
+  }
+  introduce(id: number, defective: boolean, time: number) {
+    this.active.set(id, {
+      id,
+      defective,
+      failed: false,
+      rejectRequired: false,
+    });
+    this.physical.introduced++;
+    if (defective) this.physical.defectiveIntroduced++;
+    this.record({ type: "introduced", time, product: id, defective });
+  }
+  acquire(track: Track, id: number | undefined, time: number) {
+    this.inspection.inspected++;
+    this.pending.set(track.requestId!, {
+      track,
+      stock: id === undefined ? undefined : this.active.get(id),
+    });
+    this.record({
+      type: "acquired",
+      time,
+      product: id,
+      request: track.requestId!,
+    });
+  }
+  private complete(value: InspectionResult, time: number) {
+    const { stock, track } = this.pending.get(value.id)!;
+    this.pending.delete(value.id);
+    const c = this.inspection;
+    const late =
+      value.status === "Timeout"
+        ? value.observed === "Late result"
+        : track.decisionMissed;
+    if (late) c.lateResults++;
+    switch (value.status) {
+      case "Pass":
+        c.passed++;
+        if (stock?.defective) c.falsePasses++;
+        break;
+      case "Fail":
+        c.failed++;
+        if (stock && !stock.defective) c.falseFailures++;
+        break;
+      case "No read":
+        c.noRead++;
+        break;
+      case "Timeout":
+        c.timeout++;
+        break;
+      case "Error":
+        c.error++;
+        break;
+    }
+    if (stock) {
+      stock.failed = value.status === "Fail";
+      stock.rejectRequired = track.rejectRequired;
+    }
+    this.record({
+      type: "result",
+      time,
+      product: stock?.id,
+      request: value.id,
+      verdict: value.status,
+      late,
+      rejectRequired: track.rejectRequired,
+    });
+  }
+  discharge(id: number, time: number) {
+    const stock = this.active.get(id)!;
+    this.active.delete(id);
+    const p = this.physical;
+    p.discharged++;
+    if (stock.defective) {
+      p.defectiveDischarged++;
+      if (!stock.failed) p.escapedInspection++;
+      if (stock.rejectRequired) this.controller.missedRejectionOpportunities++;
+    } else p.goodDischarged++;
+    this.record({
+      type: "discharged",
+      time,
+      product: id,
+      defective: stock.defective,
+    });
+  }
+  scan(
+    time: number,
+    travel: number,
+    running: boolean,
+    runningPortion: number,
+    counts: Readonly<ProductTracker["counts"]>,
+    result?: InspectionResult,
+  ) {
+    const m = this.motion;
+    if (running !== this.running) {
+      const transition = m.totalSeconds + (running ? 0 : runningPortion);
+      if (running) m.starts++;
+      else {
+        m.stops++;
+        this.accumulatedRun += transition - this.since;
+      }
+      this.since = transition;
+      this.running = running;
+      this.record({ type: running ? "started" : "stopped", time: transition });
+    }
+    m.totalSeconds = time;
+    m.travelMetres = travel;
+    const c = this.controller;
+    c.registered = counts.registered;
+    c.accepted = counts.accepted;
+    c.rejectionRequests = counts.required;
+    c.trackingDiscrepancies = counts.discrepancies;
+    c.missedDeadlines = counts.missedDeadlines;
+    if (result) this.complete(result, time);
+  }
+  snapshot() {
+    const total = this.motion.totalSeconds;
+    const runningSeconds = Math.min(
+      total,
+      this.accumulatedRun + (this.running ? total - this.since : 0),
+    );
+    return {
+      physical: { ...this.physical },
+      inspection: {
+        ...this.inspection,
+        incorrectDecisions:
+          this.inspection.falsePasses + this.inspection.falseFailures,
+      },
+      controller: { ...this.controller },
+      motion: {
+        ...this.motion,
+        runningSeconds,
+        stationarySeconds: total - runningSeconds,
+      },
+      recent: this.recent.map((event) => ({ ...event })),
+    };
+  }
+}

@@ -1,5 +1,6 @@
 import {
   defects,
+  jitter,
   type Appearance,
   type Defect,
   type Recipe,
@@ -104,13 +105,16 @@ function compare(recipe: Recipe, actual: Appearance | undefined): Verdict {
 export class SimulatedInspectionProvider implements InspectionProvider {
   private jobs: { value: InspectionResult; reply: Reply }[] = [];
   private readonly observe: () => Appearance | undefined;
-  private readonly latency: () => number;
-  constructor(observe: () => Appearance | undefined, latency: () => number) {
+  private readonly latency: (id: number) => number;
+  constructor(
+    observe: () => Appearance | undefined,
+    latency: (id: number) => number,
+  ) {
     this.observe = observe;
     this.latency = latency;
   }
   submit(r: InspectionRequest, reply: Reply) {
-    const latency = this.latency();
+    const latency = this.latency(r.id);
     if (!Number.isFinite(latency) || latency < 0)
       throw Error("Invalid latency");
     // A job beyond its deadline cannot deliver. Let the station time it out
@@ -155,12 +159,16 @@ export class Inspections {
     timeoutMs: number,
     observe: () => Appearance | undefined,
     provider?: InspectionProvider,
+    seed = 0,
+    jitterMs = 0,
   ) {
     this.latencyMs = ms;
     this.timeout = timeoutMs / 1000;
     this.provider =
       provider ??
-      new SimulatedInspectionProvider(observe, () => this.latencyMs);
+      new SimulatedInspectionProvider(observe, (id) =>
+        Math.max(0, this.latencyMs + jitter(seed, "inspection", id, jitterMs)),
+      );
   }
   get busy() {
     return this.pending.size;
@@ -296,5 +304,6 @@ export class Inspections {
     inputs.Inspection_ResultTime = value?.resultTime ?? 0;
     inputs.Inspection_Defect = value?.defect ?? null;
     inputs.Inspection_Status = value?.status ?? (this.busy ? "Pending" : null);
+    return value;
   }
 }

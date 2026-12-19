@@ -89,4 +89,6 @@ export function advanceDrive(
   // Integrate the ramp and any constant-speed remainder of the same scan.
   m.travel += (before + m.speed) * 0.5 * ramp + m.speed * (dt - ramp);
   shafts(d, m);
+  // Running portion of this scan, including a stop part-way through the ramp.
+  return m.running ? dt : before > 0 ? ramp : 0;
 }

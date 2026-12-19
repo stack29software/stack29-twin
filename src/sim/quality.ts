@@ -67,6 +67,23 @@ function appearance(
   };
 }
 
+// Index timing noise by event ordinal, never by scan count or failed feed
+// attempts. Feed and inspection use distinct streams and never draw defects.
+export function jitter(
+  seed: number,
+  stream: "feed" | "inspection",
+  ordinal: number,
+  amplitude: number,
+) {
+  if (!amplitude) return 0;
+  let x =
+    (seed ^ (stream === "feed" ? 0x5b31ad27 : 0x14d2a38b)) +
+    Math.imul(ordinal, 0x9e3779b9);
+  x = Math.imul(x ^ (x >>> 16), 0x21f0aaad);
+  x = Math.imul(x ^ (x >>> 15), 0x735a2d97);
+  return amplitude * (((x ^ (x >>> 15)) >>> 0) / 2147483648 - 1);
+}
+
 export class Production {
   readonly recipe: Recipe;
   readonly good: Appearance;
@@ -97,9 +114,12 @@ export class Production {
   take() {
     const forced = this.next;
     this.next = null;
+    // Always consume this product's two draws, even on manual overrides.
+    const chance = this.draw(),
+      kind = this.draw();
     if (forced) return this.prints.get(forced)!;
-    if (!this.random || this.draw() >= this.probability) return this.good;
-    let pick = this.draw() * this.weights.reduce((a, b) => a + b, 0);
+    if (!this.random || chance >= this.probability) return this.good;
+    let pick = kind * this.weights.reduce((a, b) => a + b, 0);
     for (let i = 0; i < defects.length; i++) {
       pick -= this.weights[i];
       if (pick < 0) return this.prints.get(defects[i])!;
