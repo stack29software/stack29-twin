@@ -1,4 +1,4 @@
-import {motionBlur,validSettings} from "./vision.ts";
+import { motionBlur, validSettings } from "./vision.ts";
 import { RejectStation } from "./rejectStation.ts";
 import { RejectSequence } from "./sequence.ts";
 import { Encoder } from "./encoder.ts";
@@ -196,15 +196,26 @@ export class Simulation {
     d.decelerationSeconds = decel;
     return true;
   }
-  staged?:{variant:Variant;settings:RecipeSettings};
-  get recipeAvailable(){
-    const i=this.state.inputs,q=this.sequence;
-    return i.QS01_Power&&!i.ES01_Latched&&!i.Bin_ServiceActive&&!q.fault&&!q.rejecting&&!q.jogActive&&!q.valveManual&&!this.requests.command;
+  staged?: { variant: Variant; settings: RecipeSettings };
+  get recipeAvailable() {
+    const i = this.state.inputs,
+      q = this.sequence;
+    return (
+      i.QS01_Power &&
+      !i.ES01_Latched &&
+      !i.Bin_ServiceActive &&
+      !q.fault &&
+      !q.rejecting &&
+      !q.jogActive &&
+      !q.valveManual &&
+      !this.requests.command
+    );
   }
-  applyRecipe(variant: Variant, value: RecipeSettings,stage=false) {
+  applyRecipe(variant: Variant, value: RecipeSettings, stage = false) {
     const d = this.config;
     if (
-      !this.recipeAvailable||this.staged||
+      !this.recipeAvailable ||
+      this.staged ||
       !d.skus.some((p) => p.variant === variant) ||
       recipeError(
         value,
@@ -217,18 +228,25 @@ export class Simulation {
       value.feedSeconds <= d.feedJitterSeconds
     )
       return false;
-    if(variant!==this.production.recipe.expected.variant&&!(this.canConfigure&&this.sequence.cleared)){
-      if(!stage||!this.state.inputs.SA01_Auto)return false;
-      this.staged={variant,settings:{...value}};
-      if(!this.sequence.draining)this.command("drain");
+    if (
+      variant !== this.production.recipe.expected.variant &&
+      !(this.canConfigure && this.sequence.cleared)
+    ) {
+      if (!stage || !this.state.inputs.SA01_Auto) return false;
+      this.staged = { variant, settings: { ...value } };
+      if (!this.sequence.draining) this.command("drain");
       return true;
     }
-    const c=d.inspectionModel;
-    const inspection={profile:value.profile??c.profile,sensitivity:value.sensitivity??c.sensitivity,exposureSeconds:value.exposureSeconds??c.exposureSeconds};
-    if(!validSettings(inspection))return false;
-    if(c.profile!==inspection.profile)this.inspection.useProfile();
-    Object.assign(c,inspection);
-    this.settings.set(variant, { ...value,...inspection });
+    const c = d.inspectionModel;
+    const inspection = {
+      profile: value.profile ?? c.profile,
+      sensitivity: value.sensitivity ?? c.sensitivity,
+      exposureSeconds: value.exposureSeconds ?? c.exposureSeconds,
+    };
+    if (!validSettings(inspection)) return false;
+    if (c.profile !== inspection.profile) this.inspection.useProfile();
+    Object.assign(c, inspection);
+    this.settings.set(variant, { ...value, ...inspection });
     if (variant !== this.production.recipe.expected.variant)
       this.production = this.production.changeVariant(d, variant);
     this.tracking.recipe = this.production.recipe.id;
@@ -236,8 +254,10 @@ export class Simulation {
     d.spacing = value.spacing;
     d.feedSeconds = value.feedSeconds;
     // Packs already in flight retain the previously permitted pitch.
-    const pitch=d.pack[0]+d.spacing;
-    d.tracking.minPitch=this.sequence.cleared?pitch:Math.min(d.tracking.minPitch,pitch);
+    const pitch = d.pack[0] + d.spacing;
+    d.tracking.minPitch = this.sequence.cleared
+      ? pitch
+      : Math.min(d.tracking.minPitch, pitch);
     d.tracking.expectedPitch = Math.max(
       d.tracking.minPitch,
       value.hz * d.metresPerHz * d.feedSeconds,
@@ -289,9 +309,16 @@ export class Simulation {
     this.defaults = {
       hz: d.defaultHz,
       feedSeconds: d.feedSeconds,
-      spacing: d.spacing,profile:d.inspectionModel.profile,sensitivity:d.inspectionModel.sensitivity,exposureSeconds:d.inspectionModel.exposureSeconds,
+      spacing: d.spacing,
+      profile: d.inspectionModel.profile,
+      sensitivity: d.inspectionModel.sensitivity,
+      exposureSeconds: d.inspectionModel.exposureSeconds,
     };
-    d = { ...d, inspectionModel:structuredClone(d.inspectionModel),tracking: { ...d.tracking } };
+    d = {
+      ...d,
+      inspectionModel: structuredClone(d.inspectionModel),
+      tracking: { ...d.tracking },
+    };
     d.stoppingDistance = d.tracking.stoppingDistance = (v: number) =>
       (v * v * d.decelerationSeconds) / (2 * d.maxSpeed);
     this.config = d;
@@ -301,15 +328,27 @@ export class Simulation {
     this.production = new Production(d);
     this.measurements = new ProductionMeasurements(d.speed > 0);
     this.feeder = new Feeder(d, this.production, this.measurements);
-    this.inspection = new Inspections(d,()=>{
-      const p=this.lensPack;
-      if(!p)return;
-      const m=this.state.mechanical,seconds=d.inspectionModel.exposureSeconds;
-      const ramp=Math.max(0,seconds-(d.stepSeconds-m.rampSeconds));
-      const a=m.rampSeconds?(m.speed-m.startSpeed)/m.rampSeconds:0;
-      const blur=motionBlur(m.speed,ramp,a)+m.speed*(seconds-ramp);
-      return {appearance:p.appearance,serial:p.id,alignment:Math.hypot(p.x-d.vision.x,p.alignment),severity:p.severity,speed:m.speed,blur};
-    },provider);
+    this.inspection = new Inspections(
+      d,
+      () => {
+        const p = this.lensPack;
+        if (!p) return;
+        const m = this.state.mechanical,
+          seconds = d.inspectionModel.exposureSeconds;
+        const ramp = Math.max(0, seconds - (d.stepSeconds - m.rampSeconds));
+        const a = m.rampSeconds ? (m.speed - m.startSpeed) / m.rampSeconds : 0;
+        const blur = motionBlur(m.speed, ramp, a) + m.speed * (seconds - ramp);
+        return {
+          appearance: p.appearance,
+          serial: p.id,
+          alignment: Math.hypot(p.x - d.vision.x, p.alignment),
+          severity: p.severity,
+          speed: m.speed,
+          blur,
+        };
+      },
+      provider,
+    );
     this.state = initial(d, this.feeder, controller ?? localController);
     this.tracking = new ProductTracker(
       d.tracking,
@@ -389,7 +428,8 @@ export class Simulation {
     this.inspection.reset();
     this.release.fill(0);
     this.panelChanged = -1;
-    this.settings.clear();this.staged=undefined;
+    this.settings.clear();
+    this.staged = undefined;
     const base = this.original;
     Object.assign(this.config, {
       sku: variant,
@@ -486,7 +526,14 @@ export class Simulation {
     if (s.time >= this.release[0]) s.inputs.SB01_Start = false;
     if (s.time >= this.release[1]) s.inputs.SB02_Stop = false;
     if (s.time >= this.release[2]) s.inputs.SB03_Reset = false;
-    if(this.staged&&!this.sequence.draining&&!this.sequence.cleared&&this.requests.command===null&&!this.sequence.fault)this.requests.command="drain";
+    if (
+      this.staged &&
+      !this.sequence.draining &&
+      !this.sequence.cleared &&
+      this.requests.command === null &&
+      !this.sequence.fault
+    )
+      this.requests.command = "drain";
     const prior = s.mode;
     this.station.publish(s.inputs);
     s.mode = (this.controller ?? this.sequence).scan(
@@ -497,10 +544,10 @@ export class Simulation {
     if (prior === "Starting" && s.mode === "Changing speed")
       s.mode = "Starting";
     this.requests.command = null;
-    if(this.staged&&this.sequence.cleared&&this.canConfigure){
-      const {variant,settings}=this.staged;
-      this.staged=undefined;
-      this.applyRecipe(variant,settings);
+    if (this.staged && this.sequence.cleared && this.canConfigure) {
+      const { variant, settings } = this.staged;
+      this.staged = undefined;
+      this.applyRecipe(variant, settings);
     }
     const runningPortion = advanceDrive(d, m, s.outputs);
     s.time = ++this.tick * d.stepSeconds;
@@ -541,7 +588,12 @@ export class Simulation {
       s.time,
       d.stepSeconds,
     );
-    const request = this.tracking.sample(i,s.time,s.outputs.Drive_SpeedReference,d.maxSpeed/d.accelerationSeconds);
+    const request = this.tracking.sample(
+      i,
+      s.time,
+      s.outputs.Drive_SpeedReference,
+      d.maxSpeed / d.accelerationSeconds,
+    );
     i.Inspection_Trigger = !!request || s.outputs.CAM01_Inspect;
     i.Inspection_TriggerId =
       request?.requestId ??

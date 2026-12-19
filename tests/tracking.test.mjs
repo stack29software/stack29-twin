@@ -116,7 +116,11 @@ test("a pass after the dynamic deadline cannot authorise acceptance", () => {
   assert.equal(sim.inspection.counts.Pass, 1);
   assert.ok(tr.active[0].decisionMissed);
   assert.equal(sim.sequence.fault, "Late inspection result");
-  assert.equal(sim.measurements.snapshot().inspection.lateResults, 1);
+  const report = sim.measurements.snapshot();
+  assert.equal(report.inspection.lateResults, 1);
+  assert.equal(report.quality.missedDeadlineRate, 1);
+  assert.ok(report.inspection.lastMarginSeconds < 0);
+  assert.equal(report.quality.trueNegatives, 1);
   assert.equal(tr.counts.accepted, 0);
   assert.equal(sim.state.mechanical.running, false);
   assert.ok(tr.issues.some((v) => v.reason === "Decision deadline missed"));

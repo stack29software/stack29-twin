@@ -9,8 +9,8 @@ export interface Product {
   offset: number;
   gap: number | null;
   appearance: Appearance;
-  alignment:number;
-  severity:number;
+  alignment: number;
+  severity: number;
 }
 
 interface ProductEvents {
@@ -47,9 +47,17 @@ export class Feeder {
     pack.offset = x - travel;
     pack.gap = null;
     pack.appearance = this.production.take();
-    const {simulationSeed,inspectionModel:c}=this.d;
-    pack.alignment=jitter(simulationSeed,"alignment",pack.id,c.alignmentRange);
-    pack.severity=c.minSeverity+(1-c.minSeverity)*(0.5+jitter(simulationSeed,"severity",pack.id,0.5));
+    const { simulationSeed, inspectionModel: c } = this.d;
+    pack.alignment = jitter(
+      simulationSeed,
+      "alignment",
+      pack.id,
+      c.alignmentRange,
+    );
+    pack.severity =
+      c.minSeverity +
+      (1 - c.minSeverity) *
+        (0.5 + jitter(simulationSeed, "severity", pack.id, 0.5));
     this.products.push(pack);
     this.introduced++;
     this.events.introduce(

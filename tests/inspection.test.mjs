@@ -38,6 +38,7 @@ test("each forced defect changes the corresponding pack and fails once", () => {
     (a) => a.variant === "Mint",
     (a) => a.batch === null,
     (a) => a.crushed,
+    (a) => a.damaged,
   ];
   const sim = new Simulation(clean);
   sim.reset("Orange");
@@ -68,9 +69,12 @@ test("each forced defect changes the corresponding pack and fails once", () => {
     assert.ok(sim.state.inputs.Inspection_Failed);
     assert.ok(sim.state.inputs.Drive_Running);
   }
-  assert.equal(inspection.counts.Fail, 7);
-  assert.equal(inspection.completed, inspection.counts.Pass + 7);
-  assert.equal(inspection.failurePercent, 700 / inspection.completed);
+  assert.equal(inspection.counts.Fail, defects.length);
+  assert.equal(inspection.completed, inspection.counts.Pass + defects.length);
+  assert.equal(
+    inspection.failurePercent,
+    (100 * defects.length) / inspection.completed,
+  );
   inspection.resetStats();
   assert.equal(inspection.total, 0);
   assert.equal(inspection.history.length, 0);
@@ -108,6 +112,7 @@ test("PE-03 waits for belt travel across a stop, then inspects once with simulat
 
 test("overlapping requests return out of order with original correlation and latency", () => {
   const sim = new Simulation(clean);
+  sim.config.inspectionModel.devices.Standard.workers = 2;
   sim.automatic = false;
   sim.production.next = "Missing barcode";
   assert.ok(sim.introduce());

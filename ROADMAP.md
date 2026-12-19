@@ -10,7 +10,8 @@ No physical installation is connected. Live monitoring, historical calibration a
 - **1D** — Product defects, packaging variations and simulated inspection results.
 - **1E** — Encoder-based product tracking and inspection result association. Seeded headless scenarios and independent production measurements establish the comparison baseline.
 - **1F** — Pneumatic rejection sequencing, cycle counts, physical rejection confirmation and operational fault handling.
-- **1G · current** — Interactive HMI, VFD control, recipes, production statistics and equipment diagnostics. The existing local HMI and drive remain available throughout.
+- **1G** — Interactive HMI, VFD control, recipes, production statistics and equipment diagnostics. The existing local HMI and drive remain available throughout.
+- **1H · current** — Simulated inspection performance, bounded edge processing and independent quality metrics.
 - **2A** — Containerised headless machinery simulation.
 - **2B** — Genuine virtual PLC and industrial communications.
 - **2C** — Browser communications gateway and real-time machine state synchronisation.

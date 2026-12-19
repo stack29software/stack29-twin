@@ -44,9 +44,9 @@ export class Track {
   predictedError = 0;
   decisionPosition = 0;
   decisionMissed = false;
-  missedAt:number|null=null;
-  decisionSeconds:number|null=null;
-  marginSeconds:number|null=null;
+  missedAt: number | null = null;
+  decisionSeconds: number | null = null;
+  marginSeconds: number | null = null;
   stopDue: { time: number; count: number; error: number } | null = null;
   stage: Stage = "Registered";
   error: number | null = null;
@@ -235,9 +235,9 @@ export class ProductTracker {
   }
 
   // Sample sensors and issue at most one image request per PLC scan.
-  sample(i: Image, time: number,target?:number,acceleration=0) {
-    this.reference=target;
-    this.acceleration=acceleration;
+  sample(i: Image, time: number, target?: number, acceleration = 0) {
+    this.reference = target;
+    this.acceleration = acceleration;
     this.time = time;
     const g = this.geometry;
     const entry = i.PE01_Detected && !this.prevIn;
@@ -295,32 +295,39 @@ export class ProductTracker {
       t.requestId = this.nextRequest();
       t.acquisitionCount = raw;
       t.inspection = "Pending";
-      t.decisionSeconds=this.decisionTime(t);
+      t.decisionSeconds = this.decisionTime(t);
       this.counts.inspected++;
       request = t;
     }
     return request;
   }
 
-  private reference?:number;
-  private acceleration=0;
+  private reference?: number;
+  private acceleration = 0;
   // Forecast crossing of the existing encoder deadline at the commanded
   // ramp, then constant velocity. Actual crossing is still checked each scan.
-  decisionTime(t:Track):number|null{
-    if(t.missedAt!==null)return t.missedAt-this.time;
-    const g=this.geometry,v=this.speed,goal=Math.min(g.maxSpeed,this.reference??v);
-    let distance=t.decisionPosition-t.centre;
-    if(distance<=0)return 0;
-    const b=1/(2*g.stoppingDistance(1));
-    const a=goal>v?this.acceleration:-b;
-    const ramp=a?(goal-v)/a:0;
-    if(ramp>0){
-      const linear=v*(1+a/b)+a*g.step,quad=0.5*a*(1+a/b);
-      const used=(linear+quad*ramp)*ramp;
-      if(used>=distance)return 2*distance/(linear+Math.sqrt(linear*linear+4*quad*distance));
-      distance-=used;
+  decisionTime(t: Track): number | null {
+    if (t.missedAt !== null) return t.missedAt - this.time;
+    const g = this.geometry,
+      v = this.speed,
+      goal = Math.min(g.maxSpeed, this.reference ?? v);
+    let distance = t.decisionPosition - t.centre;
+    if (distance <= 0) return 0;
+    const b = 1 / (2 * g.stoppingDistance(1));
+    const a = goal > v ? this.acceleration : -b;
+    const ramp = a ? (goal - v) / a : 0;
+    if (ramp > 0) {
+      const linear = v * (1 + a / b) + a * g.step,
+        quad = 0.5 * a * (1 + a / b);
+      const used = (linear + quad * ramp) * ramp;
+      if (used >= distance)
+        return (
+          (2 * distance) /
+          (linear + Math.sqrt(linear * linear + 4 * quad * distance))
+        );
+      distance -= used;
     }
-    return goal>0?Math.max(0,ramp)+distance/goal:null;
+    return goal > 0 ? Math.max(0, ramp) + distance / goal : null;
   }
   private result(i: Image) {
     let t: Track | undefined;
@@ -339,7 +346,7 @@ export class ProductTracker {
     }
     const status = i.Inspection_Status;
     t.resultTime = i.Inspection_ResultTime;
-    t.marginSeconds=this.decisionTime(t);
+    t.marginSeconds = this.decisionTime(t);
     t.defect = i.Inspection_Defect;
     if (
       status === "Fail" &&
@@ -405,7 +412,7 @@ export class ProductTracker {
           (!t.inspection || t.inspection === "Pending")
         ) {
           t.decisionMissed = true;
-          t.missedAt=this.time;
+          t.missedAt = this.time;
           this.counts.missedDeadlines++;
           this.issue("Decision deadline missed", t);
         }

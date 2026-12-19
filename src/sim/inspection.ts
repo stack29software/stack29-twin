@@ -1,5 +1,5 @@
-import type {Layout} from "../config.ts";
-import {outcome,type Observation} from "./vision.ts";
+import type { Layout } from "../config.ts";
+import { outcome, visionDefaults, type Observation } from "./vision.ts";
 import {
   defects,
   jitter,
@@ -38,8 +38,8 @@ export interface InspectionResult extends Verdict {
   acquiredAt: number;
   resultTime: number;
   processingMs: number;
-  queueMs?:number;
-  responseMs?:number;
+  queueMs?: number;
+  responseMs?: number;
 }
 type Reply = (result: InspectionResult) => void;
 export interface InspectionProvider {
@@ -63,7 +63,8 @@ function result(
     acquiredAt: r.acquiredAt,
     resultTime: time,
     processingMs: Math.round((time - r.acquiredAt) * 1e6) / 1000,
-    responseMs:Math.round((time-r.acquiredAt)*1e6)/1000,queueMs:0,
+    responseMs: Math.round((time - r.acquiredAt) * 1e6) / 1000,
+    queueMs: 0,
   };
 }
 function exception(
@@ -103,85 +104,154 @@ function compare(recipe: Recipe, actual: Appearance | undefined): Verdict {
   if (actual.barcode !== p.barcode)
     return fail("Incorrect barcode", p.barcode, actual.barcode);
   if (!actual.batch) return fail("Missing batch", p.batch, "Absent");
-  if(actual.damaged)return fail("Damaged packaging","Intact surface","Torn wrapper");
+  if (actual.damaged)
+    return fail("Damaged packaging", "Intact surface", "Torn wrapper");
   if (actual.crushed) return fail("Crushed corner", "Intact folds", "Crushed");
   return { status: "Pass", defect: null, expected: p.sku, observed: p.sku };
 }
 
 // The private lens sample never crosses the request or PLC boundary.
-export interface LensSample extends Observation {appearance:Appearance}
+export interface LensSample extends Observation {
+  appearance: Appearance;
+}
 interface Job {
-  request:InspectionRequest;reply:Reply;verdict:Verdict;
-  service:number;start:number;end:number;
+  request: InspectionRequest;
+  reply: Reply;
+  verdict: Verdict;
+  service: number;
+  start: number;
+  end: number;
 }
 export class SimulatedInspectionProvider implements InspectionProvider {
-  private readonly active:Job[]=[];
-  private readonly waiting:Job[]=[];
-  private readonly d:Layout;
-  private readonly observe:()=>LensSample|undefined;
-  private readonly duration:()=>number;
-  latest?:{speed:number;blur:number;light:number};
-  dropped=0;
-  constructor(d:Layout,observe:()=>LensSample|undefined,duration:()=>number){
-    this.d=d;this.observe=observe;this.duration=duration;
+  private readonly active: Job[] = [];
+  private readonly waiting: Job[] = [];
+  private readonly d: Layout;
+  private readonly observe: () => LensSample | undefined;
+  private readonly duration: () => number;
+  latest?: { speed: number; blur: number; light: number };
+  dropped = 0;
+  constructor(
+    d: Layout,
+    observe: () => LensSample | undefined,
+    duration: () => number,
+  ) {
+    this.d = d;
+    this.observe = observe;
+    this.duration = duration;
   }
-  get occupied(){return this.active.length}
-  get queued(){return this.waiting.length}
-  private classify(r:InspectionRequest,image:LensSample|undefined):Verdict{
-    if(!image)return exception("No read","Pack unavailable");
-    const p=r.recipe.expected;
-    const observed=compare(r.recipe,image.appearance);
-    const decision=outcome(this.d.inspectionModel,observed.defect,image,this.d.simulationSeed);
-    if(decision==="Error")return exception("Error","Processing error");
-    if(decision==="No read")return exception("No read","Unreadable image");
+  get occupied() {
+    return this.active.length;
+  }
+  get queued() {
+    return this.waiting.length;
+  }
+  private classify(
+    r: InspectionRequest,
+    image: LensSample | undefined,
+  ): Verdict {
+    if (!image) return exception("No read", "Pack unavailable");
+    const p = r.recipe.expected;
+    const observed = compare(r.recipe, image.appearance);
+    const decision = outcome(
+      this.d.inspectionModel,
+      observed.defect,
+      image,
+      this.d.simulationSeed,
+    );
+    if (decision === "Error") return exception("Error", "Processing error");
+    if (decision === "No read") return exception("No read", "Unreadable image");
     // A missed feature cannot leak through the auxiliary readback fields.
-    if(decision==="Pass")return {status:"Pass",expected:p.sku,observed:p.sku,defect:null,detectedVariant:p.variant,observedBarcode:p.barcode};
-    if(observed.status==="Pass")return {status:"Fail",defect:"Misaligned label",expected:"Label in tolerance",observed:"Outside tolerance",detectedVariant:p.variant,observedBarcode:p.barcode};
-    return {...observed,detectedVariant:image.appearance.variant,observedBarcode:image.appearance.barcode};
+    if (decision === "Pass")
+      return {
+        status: "Pass",
+        expected: p.sku,
+        observed: p.sku,
+        defect: null,
+        detectedVariant: p.variant,
+        observedBarcode: p.barcode,
+      };
+    if (observed.status === "Pass")
+      return {
+        status: "Fail",
+        defect: "Misaligned label",
+        expected: "Label in tolerance",
+        observed: "Outside tolerance",
+        detectedVariant: p.variant,
+        observedBarcode: p.barcode,
+      };
+    return {
+      ...observed,
+      detectedVariant: image.appearance.variant,
+      observedBarcode: image.appearance.barcode,
+    };
   }
-  private start(job:Job,time:number){
-    job.start=time;job.end=Math.min(job.request.deadline,time+job.service);
+  private start(job: Job, time: number) {
+    job.start = time;
+    job.end = Math.min(job.request.deadline, time + job.service);
     this.active.push(job);
   }
-  submit(r:InspectionRequest,reply:Reply){
+  submit(r: InspectionRequest, reply: Reply) {
     this.advance(r.acquiredAt);
-    const d=this.d,c=d.inspectionModel,device=c.devices[c.hardware];
-    const image=this.observe();
-    this.latest=image&&{speed:image.speed,blur:image.blur,light:c.illumination*c.exposureSeconds/c.referenceSeconds};
-    if(this.occupied>=device.workers&&this.queued>=c.queueCapacity){
+    const d = this.d,
+      c = d.inspectionModel,
+      device = c.devices[c.hardware];
+    const image = this.observe();
+    this.latest = image && {
+      speed: image.speed,
+      blur: image.blur,
+      light: (c.illumination * c.exposureSeconds) / c.referenceSeconds,
+    };
+    if (this.occupied >= device.workers && this.queued >= c.queueCapacity) {
       this.dropped++;
-      reply(result(r,r.acquiredAt,exception("Error","Inspection queue full")));
+      reply(
+        result(r, r.acquiredAt, exception("Error", "Inspection queue full")),
+      );
       return;
     }
-    const nominal=this.duration();
-    const variation=d.inspectionJitterMs||(c.mode==="Ideal"?0:nominal*c.variation);
-    const ms=nominal+jitter(d.simulationSeed,"inspection",image?.serial??r.id,variation);
-    if(!Number.isFinite(ms)||nominal<0)throw Error("Invalid latency");
-    const job:Job={request:r,reply,verdict:this.classify(r,image),service:Math.max(0,ms)/1000/device.speed,start:0,end:0};
-    if(this.occupied<device.workers)this.start(job,r.acquiredAt);
+    const nominal = this.duration();
+    const variation =
+      d.inspectionJitterMs || (c.mode === "Ideal" ? 0 : nominal * c.variation);
+    const ms =
+      nominal +
+      jitter(d.simulationSeed, "inspection", image?.serial ?? r.id, variation);
+    if (!Number.isFinite(ms) || nominal < 0) throw Error("Invalid latency");
+    const job: Job = {
+      request: r,
+      reply,
+      verdict: this.classify(r, image),
+      service: Math.max(0, ms) / 1000 / device.speed,
+      start: 0,
+      end: 0,
+    };
+    if (this.occupied < device.workers) this.start(job, r.acquiredAt);
     else this.waiting.push(job);
   }
   // Use exact completion instants even when several jobs finish between scans.
-  advance(time:number){
-    while(this.active.length){
-      let first=0;
-      for(let k=1;k<this.active.length;k++)if(this.active[k].end<this.active[first].end)first=k;
-      const j=this.active[first];
-      if(j.end>time+1e-9)break;
-      this.active.splice(first,1);
-      const r=j.request;
-      const timedOut=j.start+j.service>r.deadline+1e-9;
-      const v=result(r,j.end,timedOut?exception("Timeout","Processing deadline"):j.verdict);
-      v.queueMs=Math.round((j.start-r.acquiredAt)*1e6)/1000;
-      v.processingMs=Math.max(0,Math.round((j.end-j.start)*1e6)/1000);
+  advance(time: number) {
+    while (this.active.length) {
+      let first = 0;
+      for (let k = 1; k < this.active.length; k++)
+        if (this.active[k].end < this.active[first].end) first = k;
+      const j = this.active[first];
+      if (j.end > time + 1e-9) break;
+      this.active.splice(first, 1);
+      const r = j.request;
+      const timedOut = j.start + j.service > r.deadline + 1e-9;
+      const v = result(
+        r,
+        j.end,
+        timedOut ? exception("Timeout", "Processing deadline") : j.verdict,
+      );
+      v.queueMs = Math.round((j.start - r.acquiredAt) * 1e6) / 1000;
+      v.processingMs = Math.max(0, Math.round((j.end - j.start) * 1e6) / 1000);
       j.reply(v);
-      const next=this.waiting.shift();
-      if(next)this.start(next,j.end);
+      const next = this.waiting.shift();
+      if (next) this.start(next, j.end);
     }
   }
-  reset(){
-    this.active.length=this.waiting.length=this.dropped=0;
-    this.latest=undefined;
+  reset() {
+    this.active.length = this.waiting.length = this.dropped = 0;
+    this.latest = undefined;
   }
 }
 
@@ -191,14 +261,23 @@ function counters() {
 export class Inspections {
   readonly history: InspectionResult[] = [];
   counts = counters();
-  private override?:number;
-  private readonly d:Layout;
-  readonly edge?:SimulatedInspectionProvider;
-  readonly timing={processingMs:0,queueMs:0,responseMs:0};
-  get latencyMs(){const d=this.d,c=d.inspectionModel;return this.override??(d.inspectionMs!==120?d.inspectionMs:c.algorithms[c.profile].ms)}
-  set latencyMs(ms:number){this.override=ms}
-  useProfile(){this.override=undefined}
-  get overridden(){return this.override!==undefined||this.d.inspectionMs!==120}
+  private override?: number;
+  private readonly d: Layout;
+  readonly edge?: SimulatedInspectionProvider;
+  readonly timing = { processingMs: 0, queueMs: 0, responseMs: 0 };
+  get latencyMs() {
+    const c = this.d.inspectionModel;
+    return this.override ?? c.algorithms[c.profile].ms;
+  }
+  set latencyMs(ms: number) {
+    this.override = ms;
+  }
+  useProfile() {
+    this.override = undefined;
+  }
+  get overridden() {
+    return this.override !== undefined;
+  }
   latest: InspectionRequest | null = null;
   onAcquire?: (request: InspectionRequest) => void;
   private readonly pending = new Map<number, InspectionRequest>();
@@ -206,11 +285,22 @@ export class Inspections {
   private readonly provider: InspectionProvider;
   private readonly timeout: number;
   private time = 0;
-  constructor(d:Layout,observe:()=>LensSample|undefined,provider?:InspectionProvider){
-    this.d=d;
-    this.timeout=d.inspectionTimeoutMs/1000;
-    if(provider)this.provider=provider;
-    else this.provider=this.edge=new SimulatedInspectionProvider(d,observe,()=>this.latencyMs);
+  constructor(
+    d: Layout,
+    observe: () => LensSample | undefined,
+    provider?: InspectionProvider,
+  ) {
+    this.d = d;
+    if (d.inspectionMs !== visionDefaults.algorithms.Balanced.ms)
+      this.override = d.inspectionMs;
+    this.timeout = d.inspectionTimeoutMs / 1000;
+    if (provider) this.provider = provider;
+    else
+      this.provider = this.edge = new SimulatedInspectionProvider(
+        d,
+        observe,
+        () => this.latencyMs,
+      );
   }
   get busy() {
     return this.pending.size;
@@ -233,8 +323,8 @@ export class Inspections {
   resetStats() {
     this.history.length = 0;
     this.counts = counters();
-    this.timing.processingMs=this.timing.queueMs=this.timing.responseMs=0;
-    if(this.edge)this.edge.dropped=0;
+    this.timing.processingMs = this.timing.queueMs = this.timing.responseMs = 0;
+    if (this.edge) this.edge.dropped = 0;
     this.latest = Array.from(this.pending.values()).at(-1) ?? null;
   }
   reset() {
@@ -251,15 +341,18 @@ export class Inspections {
     this.history.unshift(value);
     if (this.history.length > 20) this.history.pop();
     this.counts[value.status]++;
-    this.timing.processingMs+=value.processingMs;
-    this.timing.queueMs+=value.queueMs??0;
-    this.timing.responseMs+=value.responseMs??value.processingMs;
+    this.timing.processingMs += value.processingMs;
+    this.timing.queueMs += value.queueMs ?? 0;
+    this.timing.responseMs += value.responseMs ?? value.processingMs;
     this.ready.push(value);
   }
   private receive(r: InspectionRequest, value: InspectionResult) {
     if (this.pending.get(r.id) !== r) return;
     const deadline = r.deadline;
-    if (value?.resultTime > deadline + 1e-9 || (!this.edge&&this.time > deadline + 1e-9)) {
+    if (
+      value?.resultTime > deadline + 1e-9 ||
+      (!this.edge && this.time > deadline + 1e-9)
+    ) {
       this.finish(r, result(r, deadline, exception("Timeout", "Late result")));
       return;
     }
@@ -275,8 +368,14 @@ export class Inspections {
       value.resultTime >= r.acquiredAt &&
       value.resultTime <= this.time + 1e-9 &&
       Number.isFinite(value.processingMs) &&
-      value.processingMs>=0&&Number.isFinite(value.queueMs??0)&&(value.queueMs??0)>=0&&
-      Math.abs(value.processingMs+(value.queueMs??0)-(value.resultTime-r.acquiredAt)*1000)<0.0011&&
+      value.processingMs >= 0 &&
+      Number.isFinite(value.queueMs ?? 0) &&
+      (value.queueMs ?? 0) >= 0 &&
+      Math.abs(
+        value.processingMs +
+          (value.queueMs ?? 0) -
+          (value.resultTime - r.acquiredAt) * 1000,
+      ) < 0.0011 &&
       Object.hasOwn(this.counts, value.status) &&
       typeof value.expected === "string" &&
       typeof value.observed === "string" &&
@@ -288,7 +387,11 @@ export class Inspections {
     this.finish(
       r,
       valid
-        ? { ...value,responseMs:Math.round((value.resultTime-r.acquiredAt)*1e6)/1000 }
+        ? {
+            ...value,
+            responseMs:
+              Math.round((value.resultTime - r.acquiredAt) * 1e6) / 1000,
+          }
         : result(r, this.time, exception("Error", "Invalid result")),
     );
   }

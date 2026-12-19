@@ -1002,3 +1002,24 @@
     display: none;
   }
 }
+
+.twin .operator .recipeGrid .sectionTitle {
+  margin-bottom: 6px;
+}
+.twin .operator .recipeGrid .param {
+  padding: 4px 0;
+  font-size: 14px;
+}
+.twin .operator .recipeGrid .apply {
+  margin: 10px 0;
+}
+.twin .operator .recipeGrid .clearLine {
+  padding: 8px 10px;
+}
+.twin .operator .recipeGrid .clearLine p:only-child {
+  margin: 0;
+}
+.twin .operator .recipeGrid .param select {
+  width: 33%;
+  padding-inline: 4px;
+}

@@ -1,6 +1,6 @@
-# Stack29 digital twin · Phase 1G
+# Stack29 digital twin · Phase 1H
 
-CV-01 runs locally in WebGL 2 with six Orrivale wafer packs already in motion. PE-01 begins occupied. The first new PE-02 detection is about 0.24 s into the run. The live cabinet display opens a eight-screen operator panel. The controller is a TypeScript simulation. No external PLC, network or safety functions are involved.
+CV-01 runs locally in WebGL 2 with six Orrivale wafer packs already in motion. PE-01 begins occupied. The first new PE-02 detection is about 0.24 s into the run. The live cabinet display opens an eight-screen operator panel. The controller is a TypeScript simulation. No external PLC, network or safety functions are involved.
 
 ## Run locally
 
@@ -23,7 +23,7 @@ Select the physical CP-01 display or the **HMI** button. The camera frames the s
 
 - **Overview** shows IC-01 and encoder-estimated packs. Select M-01, CAM-01 or CY-01 to open the corresponding screen. **Vision** pairs the latest result with its acquisition image. **Reject** shows end feedback and estimated intermediate travel.
 - Under **View controls (?) → Control cabinet**, select SA01 while stopped to change mode. Manual commissioning uses Overview for a timed jog, one feed or a test inspection, and Reject for empty strokes. Automatic mode requires a separate Start. SB01, SB02 and SB03 request Start, Stop and fault reset. Select ES01 again to release it or QS01 to restore power. Clear faults, acknowledge in Alarms, reset and start separately. These are illustrative simulation functions only.
-- In **Recipes**, select **Clear line and stop** while running in Auto. If stopped, press Start to finish clearing. The controller inhibits feed, measures a full line of travel and waits for tracking to clear. Apply the reviewed variant, frequency, interval and gap while stationary. Start resumes production.
+- In **Recipes**, edit the active variant and select **Apply**. Feed settings affect new packs and vision settings affect new acquisitions. Applying another variant queues the change, inhibits feed, clears the line by encoder travel and stops before switching. If stopped, press Start to finish clearing. Cancel withdraws the queued recipe. Start separately after changeover.
 - **Drive** accepts 0–50 Hz. Use +, − or a typed value. Apply submits the edit. Cancel discards it. The drive trend shows the reference and actual frequency over 30 simulated seconds. At zero Hz an enabled drive resumes on a positive edit. Stop removes enable. Editing after Stop does not start the conveyor.
 - **Production** counts controller-accepted discharges and confirmed rejects and supports a confirmed counter reset. **I/O** presents read-only signals. **Alarms** shows active and historical conditions.
 - To restore the demonstration, leave the HMI and choose **View controls (?) → Reset demonstration**. This is separate from Reset view and operator Stop.
@@ -55,6 +55,16 @@ const report = sim.measurements.snapshot()
 `runFor` uses the viewer's fixed scans without a frame cap or playback multiplier. It carries partial scans forward. Schedule identical requests at the same simulation times for comparisons. Only a full simulation reset clears the report, which includes the six initial packs and the latest 64 events.
 
 An inspection escape is a defective pack discharged without a Fail verdict. A missed rejection is a defective pack discharged despite a rejection request. The inventory partitions packs into conveyor, pusher, chute, bin, removed and discharged. PE-04 confirmation, controller acceptance and physical delivery are separate. The five untracked startup packs count as unverified at discharge. Time categories prioritise bin service, then faults, moving production, rejection stops and operator stops. Starts and stops count actual transitions after initialisation.
+
+## Simulated vision assumptions · version 1
+
+These are illustrative curves, with no measured camera or hardware performance data. Use **Vision performance** under `?debug=1` for model, light, seed, incoming defect rate and device settings. **Independent quality** compares classifications and physical outcomes. The demonstration starts ideal at 10% incoming defects. Use `layout(productionScenario)` for 2% and condition-dependent inspection. The new keyed streams change earlier seeded sequences.
+
+- Edit `inspectionModel` in the JSON scenario. [Default values](src/sim/vision.ts) include the eight feature detection probabilities, difficulty weights and blur tolerances. Ideal compares all available features exactly. Probabilistic uses the feature probability plus profile gain times difficulty. On valid classifications the baseline false rejection probability is 0.5%. Error is sampled first (default zero), then no-read (0.1%), then classification, with independent seed and pack serial keys. Ideal skips those draws. Absent packs are unreadable in all modes.
+- Condition-dependent uses continuous illumination × exposure / 2 ms. Blur integrates belt travel over the exposure ending at acquisition, using the last drive ramp and constant speed outside it. Loss is the sum of under/overexposure, alignment and feature blur penalties, clipped to 0–1. Light below/above unity costs 0.65/0.25 per unit. Excess alignment above 3 mm and blur above each feature limit cost 0.08 and 0.12 per excess multiple. Alignment combines trigger offset with seeded lateral variation of ±4 mm. Severity ranges from 0.5 to 1.
+- The difficulty-weighted adjustment combines profile gain, 0.28 × sensitivity offset from 75%, and −0.18 × severity shortfall from 1. Detection is capped at 99.99% before multiplying by remaining image quality. False rejection scales by 1 + 3 × sensitivity offset, floored at zero, plus 0.04 × loss. No-read adds 0.06 × loss. All probabilities are clipped.
+- Fast, Balanced and Detailed assume 40, 120 and 250 ms with gains −0.12, 0 and +0.06. Standard, Enhanced and Accelerated assume 1×/1, 2×/2 and 4×/2 speed/workers. The FIFO holds four waiting jobs. Overflow reports Error. Service variation is ±10% outside ideal, unless absolute jitter is configured. Legacy non-default `inspectionMs` overrides nominal timing. Queue wait counts towards the 3 s timeout. The encoder decision forecast follows the current speed command, ramp, braking distance, scan and reserve. Actual margin is updated at publication and negative after a missed threshold.
+- Quality rates use valid classifications with defective as positive. Coverage, no-read and timeout use completed production requests. Deadline misses use registered tracks. Empty denominators display a dash. Operator counters, physical collection and evaluation remain separate.
 
 ## Verify the production build
 

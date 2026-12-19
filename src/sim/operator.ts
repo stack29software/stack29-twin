@@ -1,4 +1,8 @@
-import {validSettings,visionDefaults,type VisionSettings} from "./vision.ts";
+import {
+  validSettings,
+  visionDefaults,
+  type VisionSettings,
+} from "./vision.ts";
 import type { Layout, Variant, ProductDefinition } from "../config.ts";
 import type { CabinetDevice, ManualAction } from "./io.ts";
 import type { RejectSequence } from "./sequence.ts";
@@ -25,7 +29,8 @@ export function recipeError(
   maxHz: number,
   minHz: number,
 ) {
-  if(!validSettings({...visionDefaults,...v}))return "Select a profile, exposure of 0.1–10 ms and sensitivity of 0–100%.";
+  if (!validSettings({ ...visionDefaults, ...v }))
+    return "Select a profile, exposure of 0.1–10 ms and sensitivity of 0–100%.";
   if (!Number.isFinite(v.hz) || v.hz <= 0 || v.hz < minHz || v.hz > maxHz)
     return "Choose a positive frequency within the drive range.";
   if (!(v.feedSeconds >= l.intervalMin && v.feedSeconds <= l.intervalMax))
@@ -65,8 +70,13 @@ export function cellState(
 export type OperatorCommand =
   | { type: "panel"; device: CabinetDevice }
   | { type: "manual"; action: ManualAction }
-  | { type: "recipe"; variant: Variant; settings: RecipeSettings; stage?:boolean }
-  | {type:"cancelRecipe"}
+  | {
+      type: "recipe";
+      variant: Variant;
+      settings: RecipeSettings;
+      stage?: boolean;
+    }
+  | { type: "cancelRecipe" }
   | { type: "ramps"; accel: number; decel: number }
   | { type: "drain" | "resetFault" | "emptyBin" }
   | { type: "start" | "stop" | "resetProduction" }
@@ -117,7 +127,10 @@ export interface ControllerStatus {
   extensionEstimate: number;
   limits: Layout["operatorLimits"];
   recipe: {
-    available:boolean;staged?:Variant;stagedSettings?:RecipeSettings;inspection:VisionSettings;
+    available: boolean;
+    staged?: Variant;
+    stagedSettings?: RecipeSettings;
+    inspection: VisionSettings;
     active: Variant;
     products: Pick<
       ProductDefinition,
@@ -437,9 +450,16 @@ export function localOperator(sim: Simulation): OperatorPort {
         );
       if (request.type === "ramps")
         return sim.setRamps(request.accel, request.decel);
-      if(request.type==="cancelRecipe"){sim.staged=undefined;return true}
+      if (request.type === "cancelRecipe") {
+        sim.staged = undefined;
+        return true;
+      }
       if (request.type === "recipe")
-        return sim.applyRecipe(request.variant, request.settings,request.stage);
+        return sim.applyRecipe(
+          request.variant,
+          request.settings,
+          request.stage,
+        );
       if (request.type === "manual") {
         if (
           i.SA01_Auto ||
@@ -511,8 +531,14 @@ export function localOperator(sim: Simulation): OperatorPort {
         cleared: q.cleared,
         draining: q.draining,
         recipe: {
-          available:sim.recipeAvailable,staged:sim.staged?.variant,stagedSettings:sim.staged&&{...sim.staged.settings},
-          inspection:{profile:d.inspectionModel.profile,sensitivity:d.inspectionModel.sensitivity,exposureSeconds:d.inspectionModel.exposureSeconds},
+          available: sim.recipeAvailable,
+          staged: sim.staged?.variant,
+          stagedSettings: sim.staged && { ...sim.staged.settings },
+          inspection: {
+            profile: d.inspectionModel.profile,
+            sensitivity: d.inspectionModel.sensitivity,
+            exposureSeconds: d.inspectionModel.exposureSeconds,
+          },
           active: sim.production.recipe.expected.variant,
           products: d.skus.map(
             ({ sku, variant, barcode, batch, size, artwork, label }) => ({

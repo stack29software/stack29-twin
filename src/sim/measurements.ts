@@ -21,8 +21,12 @@ type Event = { time: number } & (
       request: number;
       verdict: InspectionResult["status"];
       late: boolean;
-      acquiredAt:number;queueMs:number;processingMs:number;responseMs:number;
-      decisionSeconds:number|null;marginSeconds:number|null;
+      acquiredAt: number;
+      queueMs: number;
+      processingMs: number;
+      responseMs: number;
+      decisionSeconds: number | null;
+      marginSeconds: number | null;
       rejectRequired: boolean;
     }
   | { type: "started" | "stopped" }
@@ -54,10 +58,12 @@ export class ProductionMeasurements {
     confirmedRejected: 0,
     falseRejections: 0,
   };
-  private tracks:readonly Track[]=[];
+  private tracks: readonly Track[] = [];
   private readonly inspection = {
-    truePositives:0,trueNegatives:0,
-    lastDecisionSeconds:null as number|null,lastMarginSeconds:null as number|null,
+    truePositives: 0,
+    trueNegatives: 0,
+    lastDecisionSeconds: null as number | null,
+    lastMarginSeconds: null as number | null,
     inspected: 0,
     passed: 0,
     failed: 0,
@@ -163,15 +169,18 @@ export class ProductionMeasurements {
         ? value.observed === "Late result"
         : track.decisionMissed;
     if (late) c.lateResults++;
-    c.lastDecisionSeconds=track.decisionSeconds;c.lastMarginSeconds=track.marginSeconds;
+    c.lastDecisionSeconds = track.decisionSeconds;
+    c.lastMarginSeconds = track.marginSeconds;
     switch (value.status) {
       case "Pass":
         c.passed++;
-        if (stock?.defective) c.falsePasses++;else if(stock)c.trueNegatives++;
+        if (stock?.defective) c.falsePasses++;
+        else if (stock) c.trueNegatives++;
         break;
       case "Fail":
         c.failed++;
-        if (stock && !stock.defective) c.falseFailures++;else if(stock)c.truePositives++;
+        if (stock && !stock.defective) c.falseFailures++;
+        else if (stock) c.truePositives++;
         break;
       case "No read":
         c.noRead++;
@@ -193,7 +202,13 @@ export class ProductionMeasurements {
       time,
       product: stock?.id,
       request: value.id,
-      verdict: value.status,acquiredAt:value.acquiredAt,queueMs:value.queueMs??0,processingMs:value.processingMs,responseMs:value.responseMs??value.processingMs,decisionSeconds:track.decisionSeconds,marginSeconds:track.marginSeconds,
+      verdict: value.status,
+      acquiredAt: value.acquiredAt,
+      queueMs: value.queueMs ?? 0,
+      processingMs: value.processingMs,
+      responseMs: value.responseMs ?? value.processingMs,
+      decisionSeconds: track.decisionSeconds,
+      marginSeconds: track.marginSeconds,
       late,
       rejectRequired: track.rejectRequired,
     });
@@ -321,7 +336,7 @@ export class ProductionMeasurements {
     travel: number,
     running: boolean,
     runningPortion: number,
-    tracker:ProductTracker,
+    tracker: ProductTracker,
     station: RejectStation,
     seq: RejectSequence,
     i: ControllerInputs,
@@ -344,8 +359,8 @@ export class ProductionMeasurements {
     m.totalSeconds = time;
     m.travelMetres = travel;
     const c = this.controller;
-    this.tracks=tracker.active;
-    const counts=tracker.counts;
+    this.tracks = tracker.active;
+    const counts = tracker.counts;
     c.registered = counts.registered;
     c.rejected = counts.rejected;
     c.accepted = counts.accepted;
@@ -355,14 +370,21 @@ export class ProductionMeasurements {
     if (result) this.complete(result, time);
   }
   snapshot() {
-    const c=this.inspection;
-    const {truePositives:tp,trueNegatives:tn,falsePasses:fn,falseFailures:fp}=c;
-    const valid=tp+tn+fn+fp,completed=c.passed+c.failed+c.error+c.noRead+c.timeout;
-    const ratio=(n:number,d:number)=>d?n/d:null;
-    let awaitingInspection=0,awaitingRejection=0;
-    for(const t of this.tracks){
-      if(!t.inspection||t.inspection==="Pending")awaitingInspection++;
-      if(t.rejectRequired)awaitingRejection++;
+    const c = this.inspection;
+    const {
+      truePositives: tp,
+      trueNegatives: tn,
+      falsePasses: fn,
+      falseFailures: fp,
+    } = c;
+    const valid = tp + tn + fn + fp,
+      completed = c.passed + c.failed + c.error + c.noRead + c.timeout;
+    const ratio = (n: number, d: number) => (d ? n / d : null);
+    let awaitingInspection = 0,
+      awaitingRejection = 0;
+    for (const t of this.tracks) {
+      if (!t.inspection || t.inspection === "Pending") awaitingInspection++;
+      if (t.rejectRequired) awaitingRejection++;
     }
     const total = this.motion.totalSeconds;
     const runningSeconds = Math.min(
@@ -370,13 +392,29 @@ export class ProductionMeasurements {
       this.accumulatedRun + (this.running ? total - this.since : 0),
     );
     return {
-      physical: { ...this.physical, remaining: this.active.size,awaitingInspection,awaitingRejection },
-      quality:{
-        truePositives:tp,trueNegatives:tn,falsePositives:fp,falseNegatives:fn,
-        detectionRate:ratio(tp,tp+fn),falseRejectionRate:ratio(fp,tn+fp),falseAcceptanceRate:ratio(fn,tp+fn),
-        precision:ratio(tp,tp+fp),accuracy:ratio(tp+tn,valid),coverage:ratio(valid,completed),
-        noReadRate:ratio(c.noRead,completed),timeoutRate:ratio(c.timeout,completed),
-        missedDeadlineRate:ratio(this.controller.missedDeadlines,this.controller.registered),
+      physical: {
+        ...this.physical,
+        remaining: this.active.size,
+        awaitingInspection,
+        awaitingRejection,
+      },
+      quality: {
+        truePositives: tp,
+        trueNegatives: tn,
+        falsePositives: fp,
+        falseNegatives: fn,
+        detectionRate: ratio(tp, tp + fn),
+        falseRejectionRate: ratio(fp, tn + fp),
+        falseAcceptanceRate: ratio(fn, tp + fn),
+        precision: ratio(tp, tp + fp),
+        accuracy: ratio(tp + tn, valid),
+        coverage: ratio(valid, completed),
+        noReadRate: ratio(c.noRead, completed),
+        timeoutRate: ratio(c.timeout, completed),
+        missedDeadlineRate: ratio(
+          this.controller.missedDeadlines,
+          this.controller.registered,
+        ),
       },
       inventory: { ...this.inventory, discharged: this.physical.discharged },
       rejection: {
