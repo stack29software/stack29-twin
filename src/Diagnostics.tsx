@@ -1,5 +1,6 @@
 import { profiles, modes, hardware, motionBlur } from "./sim/vision";
 import { TrackingPanel } from "./TrackingPanel";
+import { ShiftPanel } from "./ShiftPanel";
 import { useEffect, useReducer, useState, type ReactNode } from "react";
 import { defects, type Defect, type Condition } from "./sim/quality";
 import { views, type View, type Runtime } from "./runtime";
@@ -84,6 +85,7 @@ export function Diagnostics({
         <strong>Local simulated controller</strong>
         <span>{s.mode}</span>
       </div>
+      <ShiftPanel sim={sim} />
       <section>
         <h2>Cell preview</h2>
         <label>

@@ -35,7 +35,7 @@ export class Feeder {
     this.production = production;
     this.d = d;
     // Ordered downstream to upstream. Original PK identifiers follow the model.
-    for (const p of d.parcels) this.add(0, p.center[0], 0);
+    if (!d.startEmpty) for (const p of d.parcels) this.add(0, p.center[0], 0);
     this.products.reverse();
     this.advance(0);
   }

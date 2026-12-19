@@ -370,7 +370,14 @@ export class ProductTracker {
     } else {
       t.inspection =
         status === "No read" || status === "Timeout" ? status : "Error";
-      this.issue("Inspection " + t.inspection, t);
+      if (
+        status === "No read" &&
+        this.geometry.rejectNoRead &&
+        !t.decisionMissed
+      ) {
+        t.rejectRequired = true;
+        this.counts.required++;
+      } else this.issue("Inspection " + t.inspection, t);
     }
   }
 

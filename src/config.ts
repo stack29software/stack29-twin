@@ -110,6 +110,8 @@ export interface Dimensions {
   speed: number;
   sku: Variant;
   inspectionModel: VisionModel;
+  rejectNoRead?: boolean;
+  startEmpty?: boolean;
   inspectionMs: number;
   inspectionTimeoutMs: number;
   positionTolerance: number;
@@ -332,6 +334,7 @@ export function layout(d: Dimensions) {
   // A rising beam detects the leading edge at the near side of the spot.
   const reach = lengthX / 2 + d.beamRadius;
   const tracking = {
+    rejectNoRead: d.rejectNoRead ?? false,
     encoder,
     infeed: sensors[0],
     trigger,

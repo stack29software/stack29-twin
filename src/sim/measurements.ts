@@ -128,6 +128,17 @@ export class ProductionMeasurements {
   private running: boolean;
   private since = 0;
   private accumulatedRun = 0;
+  private minute = 0;
+  private processed = 0;
+  private peak = 0;
+  private exit(time: number) {
+    const minute = Math.ceil(time / 60) - 1;
+    if (minute !== this.minute) {
+      this.minute = minute;
+      this.processed = 0;
+    }
+    this.peak = Math.max(this.peak, ++this.processed);
+  }
 
   constructor(running: boolean) {
     this.running = running;
@@ -214,6 +225,7 @@ export class ProductionMeasurements {
     });
   }
   discharge(id: number, time: number) {
+    this.exit(time);
     const stock = this.active.get(id)!;
     this.active.delete(id);
     const p = this.physical;
@@ -238,6 +250,7 @@ export class ProductionMeasurements {
     this.record({ type: "displaced", time, product, target: this.intended });
   }
   collect(product: number, time: number) {
+    this.exit(time);
     const stock = this.active.get(product)!;
     this.active.delete(product);
     const p = this.physical;
@@ -393,6 +406,7 @@ export class ProductionMeasurements {
     );
     return {
       physical: {
+        peakPerMinute: this.peak,
         ...this.physical,
         remaining: this.active.size,
         awaitingInspection,
@@ -418,6 +432,7 @@ export class ProductionMeasurements {
       },
       inventory: { ...this.inventory, discharged: this.physical.discharged },
       rejection: {
+        completedCycles: this.closedCycles,
         ...this.rejection,
         averageSeconds: this.closedCycles
           ? this.cycleSeconds / this.closedCycles

@@ -328,6 +328,28 @@
   padding: 13px 17px;
   border-bottom: 1px solid #e0e5eb;
 }
+.twin .shift table {
+  width: 100%;
+  font-size: 11px;
+  text-align: right;
+  border-collapse: collapse;
+}
+.twin .shift tr:nth-child(even) {
+  background: #f2f6f9;
+}
+.twin .shift td:first-child {
+  text-align: left;
+}
+.twin .shift button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.twin .shift pre {
+  overflow: auto;
+}
+.twin .shift .diagButtons {
+  flex-wrap: wrap;
+}
 .twin .diagnostics h2,
 .twin .diagHeading,
 .twin .reading {

@@ -1,4 +1,19 @@
-# Stack29 digital twin · Phase 1H
+# Stack29 digital twin · Phase 1I
+
+## Accelerated evaluation
+
+Open `?debug=1` → **Shift evaluation**. Choose duration and seed, run the baseline, then run current operating settings or a preset. Comparison is automatic. Changing the duration or seed clears both results. Restore affects only the proposal panel. Export JSON for full measurements, percentage changes, assumptions and investment projections. The isolated worker terminates on completion, cancellation or panel removal.
+
+Node (from the project root, with native TypeScript support) can run the same evaluator.
+
+```sh
+node --input-type=module -e "import {scenario} from './src/sim/scenario.ts'; import {evaluate} from './src/sim/shift.ts'; console.time('shift'); console.log(evaluate(scenario('Baseline')).money); console.timeEnd('shift')"
+```
+
+- The standard shift starts with an empty running belt at the normal reference, 2% incoming defects and condition-dependent vision. Current settings copies recipe, feed, drive, ramps, sensitivity, exposure, processing and hardware. Debug overrides, stock, faults and demo conditions stay local. Reduced capacity is a diagnostic stress case with a tenth of standard processing speed.
+- Timely unreadable packs require physical rejection in shift mode. The interactive default still trips. Full bins get a three-second service followed by acknowledgement, reset and restart through the controller. Routine stop requests last 60 seconds every two hours, deferred during a planned rejection. Other faults stay latched through cutoff. Only actual running time outside faults and bin service counts as productive. Peak counts physical exits per aligned minute.
+- Illustrative eligibility limits in `src/sim/scenario.ts` allow at most 0.5% defective dispatches, zero unverified dispatches, at least 98% valid completed inspections, 1,200 good dispatches per hour and at most 25% downtime. Short samples can fail on one escape. Open faults, discrepancies, incomplete shifts and unreconciled inventory fail. In-process packs earn nothing. Development seeds are selectable. Future ranking must enforce trusted configurations and fixed seeds independently.
+- `src/sim/finance.ts` uses pence. Good dispatches earn incremental contribution after ordinary variable costs. Collection incurs unrecovered product and disposal cost. Escapes incur expected incident cost. Restarts exclude initial running, extensions incur a provision at first movement, and full-bin recovery consumes labour. These allowances are illustrative, with no extra lost-output charge or failure prediction. Shift net allocates annual operating cost across shifts. Annual projections use pre-allocation contribution and deduct annual operating costs once. Capital applies separately. Projections assume 250 equivalent runs with sufficient demand, even for short diagnostics.
 
 CV-01 runs locally in WebGL 2 with six Orrivale wafer packs already in motion. PE-01 begins occupied. The first new PE-02 detection is about 0.24 s into the run. The live cabinet display opens an eight-screen operator panel. The controller is a TypeScript simulation. No external PLC, network or safety functions are involved.
 
