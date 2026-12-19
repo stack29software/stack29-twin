@@ -20,6 +20,8 @@ export interface InspectionRequest {
 export type InspectionStatus =
   "Pending" | "Pass" | "Fail" | "No read" | "Timeout" | "Error";
 export interface Verdict {
+  detectedVariant?: string;
+  observedBarcode?: string | null;
   status: Exclude<InspectionStatus, "Pending">;
   defect: Defect | null;
   expected: string;
@@ -120,11 +122,12 @@ export class SimulatedInspectionProvider implements InspectionProvider {
     // A job beyond its deadline cannot deliver. Let the station time it out
     // without retaining a callback for arbitrarily long configured delays.
     if (r.acquiredAt + latency / 1000 > r.deadline + 1e-9) return;
-    const value = result(
-      r,
-      r.acquiredAt + latency / 1000,
-      compare(r.recipe, this.observe()),
-    );
+    const observation = this.observe();
+    const value = result(r, r.acquiredAt + latency / 1000, {
+      ...compare(r.recipe, observation),
+      detectedVariant: observation?.variant,
+      observedBarcode: observation?.barcode,
+    });
     this.jobs.push({ value, reply });
     if (this.jobs.length > 1)
       this.jobs.sort((a, b) => a.value.resultTime - b.value.resultTime);

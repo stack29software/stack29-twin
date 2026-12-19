@@ -131,3 +131,103 @@ test("acknowledgement does not clear faults, restart, or grow history indefinite
   assert.ok(read().alarms[0].returned > 0);
   assert.equal(read().mode, "Stopped");
 });
+
+test("cabinet stop wins, emergency and isolation latch until acknowledgement, reset and start", () => {
+  const { tick, read, send } = setup();
+  const panel = (device) => send({ type: "panel", device });
+  assert.equal(panel("SA01"), false);
+  panel("SB01");
+  panel("SB02");
+  tick(160);
+  assert.equal(read().drive.running, false);
+  for (const device of ["ES01", "QS01"]) {
+    panel("SB01");
+    tick(100);
+    assert.ok(read().drive.running);
+    panel(device);
+    tick(170);
+    const event = read().alarms[0];
+    assert.equal(event.equipment, device);
+    assert.equal(read().outputs.Drive_Enable, false);
+    if (device === "QS01") assert.equal(read().outputs.StackLight_Red, false);
+    panel(device);
+    tick(1);
+    panel("SB03");
+    tick(20);
+    assert.equal(read().mode, "Faulted");
+    send({ type: "acknowledge", id: event.id });
+    tick(1);
+    assert.ok(read().alarms[0].acknowledged);
+    panel("SB03");
+    tick(25);
+    assert.ok(read().alarms[0].returned);
+    assert.equal(read().drive.running, false);
+  }
+});
+test("line clearing, recipe validation and manual requests use existing equipment without resetting the run", () => {
+  const { sim, send, tick, read } = setup();
+  const recipe = {
+    type: "recipe",
+    variant: "Mint",
+    settings: { hz: 35, feedSeconds: 1.6, spacing: 0.16 },
+  };
+  assert.equal(send(recipe), false);
+  send({ type: "drain" });
+  tick(1700);
+  assert.ok(read().cleared && read().canConfigure);
+  assert.equal(sim.state.products.length, 0);
+  const before = sim.measurements.snapshot();
+  assert.equal(
+    send({ ...recipe, settings: { ...recipe.settings, hz: 1 } }),
+    false,
+  );
+  assert.ok(send(recipe));
+  assert.equal(read().recipe.active, "Mint");
+  assert.deepEqual(sim.measurements.snapshot(), before);
+  assert.ok(send({ type: "ramps", accel: 1.2, decel: 1 }));
+  near(sim.tracking.geometry.stoppingDistance(0.4), 0.08 / machine.maxSpeed);
+  assert.equal(machine.decelerationSeconds, 1.5);
+  const manual = (action) => send({ type: "manual", action });
+  assert.equal(manual("extend"), false);
+  assert.ok(send({ type: "panel", device: "SA01" }));
+  tick(1);
+  assert.ok(manual("extend"));
+  tick(55);
+  assert.ok(read().inputs.CY01_Extended);
+  assert.equal(manual("jog"), false);
+  assert.ok(manual("retract"));
+  tick(45);
+  assert.ok(read().inputs.CY01_Retracted);
+  assert.ok(manual("inspect"));
+  tick(20);
+  assert.equal(read().vision.history[0].status, "No read");
+  assert.equal(read().reject.fault, null);
+  assert.ok(manual("feed"));
+  tick(2);
+  assert.equal(sim.state.products.length, 1);
+  assert.equal(sim.state.products[0].appearance.variant, "Mint");
+  assert.equal(manual("extend"), false);
+  assert.ok(manual("jog"));
+  tick(15);
+  assert.ok(read().drive.running);
+  tick(110);
+  assert.ok(send({ type: "panel", device: "SA01" }));
+  tick(10);
+  assert.equal(read().outputs.Drive_Enable, false);
+});
+test("HMI counts use tracked completions, preserve downtime and reset independently", () => {
+  const sim = new Simulation(layout({ ...dimensions, defectRate: 1 }));
+  const { read, send } = localOperator(sim);
+  sim.automatic = false;
+  sim.runFor(13);
+  const p = read().production;
+  assert.equal(p.accepted, 0);
+  assert.equal(p.rejected, 1);
+  assert.ok(p.rejectSeconds > 0 && p.cycles === 1 && p.throughput === 0);
+  assert.equal(read().vision.history[0].status, "Fail");
+  send({ type: "resetProduction" });
+  sim.runFor(0.01);
+  assert.equal(read().production.rejected, 0);
+  assert.equal(sim.measurements.snapshot().controller.rejected, 1);
+  assert.equal(read().production.throughput, null);
+});

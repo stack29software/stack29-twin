@@ -101,6 +101,10 @@ export function DigitalTwin() {
   const [hmi, setHmi] = useState<"closed" | "travel" | "open">("closed");
   const wasExploring = useRef(false);
   function open() {
+    if (!runtime.sim.state.inputs.QS01_Power) {
+      runtime.preset?.("Control cabinet");
+      return;
+    }
     if (hmi !== "closed" || !nav.current) return;
     runtime.clearPreview();
     runtime.refresh();
@@ -246,6 +250,14 @@ export function DigitalTwin() {
                   <dt>Zoom</dt>
                   <dd>Scroll or pinch</dd>
                 </dl>
+                <button
+                  onClick={() => {
+                    setPanel(null);
+                    runtime.preset?.("Control cabinet");
+                  }}
+                >
+                  Control cabinet
+                </button>
                 <button onClick={resetDemo}>Reset demonstration</button>
               </div>
             )}
@@ -279,7 +291,7 @@ export function DigitalTwin() {
         <footer>
           <div className={exploring ? "caption hidden" : "caption"}>
             <div className="eyebrow">
-              <b>CV-01</b> Local simulation
+              <b>IC-01</b> Local simulation
             </div>
             <h1>Inspection cell</h1>
             <div className="dimensions">
@@ -330,6 +342,8 @@ export function DigitalTwin() {
       {hmi === "open" && (
         <OperatorPanel
           port={runtime.operator}
+          drawInspection={runtime.drawInspection}
+          subscribe={runtime.subscribe}
           exit={exit}
           resume={() => {
             runtime.sim.resume();

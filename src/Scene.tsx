@@ -170,7 +170,7 @@ export function Scene({
           canvas.width,
           canvas.height,
         );
-      runtime.captured = request;
+      runtime.finishCapture(request);
     } finally {
       gl.setViewport(vision.viewport);
       model.update(
@@ -266,6 +266,11 @@ export function Scene({
         .addScaledVector(new Vector3(...d.vision.axis), d.cameraHeight);
     } else {
       switch (name) {
+        case "Control cabinet":
+          target.copy(panelCenter);
+          target.y = d.panel.lamps + 0.05;
+          position.copy(outward).multiplyScalar(1.14);
+          break;
         case "Vision station":
           target.set(d.vision.x + 0.05, y + 0.21, 0);
           position.set(-0.69, 0.48, 1.16);
@@ -288,7 +293,11 @@ export function Scene({
           position.set(0.042, 0.329, 0.221);
           break;
       }
-      position.multiplyScalar(k).add(target);
+      position
+        .multiplyScalar(
+          name === "Control cabinet" ? Math.max(1, 1.1 / camera.aspect) : k,
+        )
+        .add(target);
       rotation.setFromRotationMatrix(
         new Matrix4().lookAt(position, target, camera.up),
       );

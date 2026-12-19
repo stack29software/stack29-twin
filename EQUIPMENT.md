@@ -34,7 +34,7 @@ The labels and Stack29 stack mark are illustrative. No manufacturer CAD, approve
 ## CP01 door and supply controls
 
 - The 22 mm devices sit on 60 mm centres. Each bezel seats on a white engraved 52 × 60 × 1.5 mm plate with a 22 mm bore.
-- HL01 stays white while the local controller is powered, including Stop. There is no independent supply input. HL02 follows drive running feedback and HL03 the active drive or sequencing fault.
-- SA01 selects Manual or Auto visually. SB01, SB02 and SB03 represent Start, Stop and Reset. These devices, the 40 mm ES01 mushroom and door-mounted QS01 isolator have no command or safety functions.
+- HL01 follows QS01 control power, HL02 normal automatic running and HL03 active faults.
+- SA01 selects Manual or Auto while stopped. SB01, SB02 and SB03 request Start, Stop and fault reset. ES01 latches until deliberately released. These simulated controls have no validated safety function.
 
 - QS01 sits to the right of the HMI. The door operator carries coupling and interlock mounting references. The fixed cabinet records the corresponding rear shaft axis. No internal switchgear is fitted.

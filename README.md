@@ -1,6 +1,6 @@
-# Stack29 digital twin · Phase 1F
+# Stack29 digital twin · Phase 1G
 
-CV-01 runs locally in WebGL 2 with six Orrivale wafer packs already in motion. PE-01 begins occupied. The first new PE-02 detection is about 0.24 s into the run. The live cabinet display opens a five-screen operator panel. The controller is a TypeScript simulation. No external PLC, network or safety functions are involved.
+CV-01 runs locally in WebGL 2 with six Orrivale wafer packs already in motion. PE-01 begins occupied. The first new PE-02 detection is about 0.24 s into the run. The live cabinet display opens a eight-screen operator panel. The controller is a TypeScript simulation. No external PLC, network or safety functions are involved.
 
 ## Run locally
 
@@ -21,9 +21,11 @@ Append `?stats=1` to enable the developer readout. It samples frame intervals, c
 
 Select the physical CP-01 display or the **HMI** button. The camera frames the screen and a keyboard-accessible dialog opens. **Return to 3D** or Escape returns to the previous camera pose without resetting the machine. On phones the panel fills the screen. Scroll the content area for additional readings.
 
-- **Overview** shows the two photoeyes and drive feedback. Start and Stop remain available across screens. These are ordinary simulation commands.
+- **Overview** shows IC-01 and encoder-estimated packs. Select M-01, CAM-01 or CY-01 to open the corresponding screen. **Vision** pairs the latest result with its acquisition image. **Reject** shows end feedback and estimated intermediate travel.
+- Under **View controls (?) → Control cabinet**, select SA01 while stopped to change mode. Manual commissioning uses Overview for a timed jog, one feed or a test inspection, and Reject for empty strokes. Automatic mode requires a separate Start. SB01, SB02 and SB03 request Start, Stop and fault reset. Select ES01 again to release it or QS01 to restore power. Clear faults, acknowledge in Alarms, reset and start separately. These are illustrative simulation functions only.
+- In **Recipes**, select **Clear line and stop** while running in Auto. If stopped, press Start to finish clearing. The controller inhibits feed, measures a full line of travel and waits for tracking to clear. Apply the reviewed variant, frequency, interval and gap while stationary. Start resumes production.
 - **Drive** accepts 0–50 Hz. Use +, − or a typed value. Apply submits the edit. Cancel discards it. The drive trend shows the reference and actual frequency over 30 simulated seconds. At zero Hz an enabled drive resumes on a positive edit. Stop removes enable. Editing after Stop does not start the conveyor.
-- **Production** counts PE-02 rising edges and supports a confirmed counter reset. **I/O** presents read-only signals. **Alarms** shows active and historical conditions.
+- **Production** counts controller-accepted discharges and confirmed rejects and supports a confirmed counter reset. **I/O** presents read-only signals. **Alarms** shows active and historical conditions.
 - To restore the demonstration, leave the HMI and choose **View controls (?) → Reset demonstration**. This is separate from Reset view and operator Stop.
 
 ## Development controls
@@ -32,9 +34,9 @@ Select the physical CP-01 display or the **HMI** button. The camera frames the s
 - Start and Stop command the local drive. The speed slider requests m/s. Reset controller stops the drive and restores the nominal request. Stop lets the system clock, drive ramp and sensor timers continue.
 - **Cell preview** in `?debug=1` selects seven views and a static extended CY-01 preview. Inspection camera looks down the actual optical axis. Packaging pauses for a single sample. Extended pauses and hides any pack inside the stroke envelope. Neither preview changes inventory. Resume restores live products and the simulated plate position.
 - **Encoder & tracking** in `?debug=1` shows the live queue. Click an ID and expand **Record** for count targets, stopping calculations and a comparison with the simulated pack. The selector includes the last 20 completed records. **Reconciliation** lists outcomes and discrepancies. **Tracking overlays** enables individual guides and IDs.
-- The pack initially blocking PE-01 registers on its first real trailing edge. The other five initial packs leave as startup stock. Later packs register on the leading edge. PE-02 confirms passage at the sensor. HMI outfeed remains a raw count, including unrejected defects.
+- The pack initially blocking PE-01 registers on its first real trailing edge. The other five initial packs leave as startup stock. Later packs register on the leading edge. PE-02 confirms passage at the sensor. Only accepted tracks contribute to operator throughput.
 - **Inspection** selects one of four recipes. Changing recipe resets the run. Random defects default to 10% with a repeatable seed. Select **Next defect** and **Add defective**, or use **Add good**. A blocked insertion waits for the next feed. Rate changes affect new packs.
-- Enable **Camera preview** for the next CAM-01 acquisition. The image shows the actual pack. Decisions use simulated observations and a 120 ms default delay. Delays above 3,000 ms demonstrate timeouts. Reset inspection statistics clears completed totals and history while pending jobs continue. Failed inspections schedule an automatic stop and rejection.
+- Enable **Camera preview** to mirror the latest CAM-01 acquisition. The image shows the actual pack. Decisions use simulated observations and a 120 ms default delay. Delays above 3,000 ms demonstrate timeouts. Reset inspection statistics clears completed totals and history while pending jobs continue. Failed inspections schedule an automatic stop and rejection.
 - **Rejection** shows the active track, actuator, sensors, bin and outcomes. Select **Pneumatic pusher** or **Reject chute**, then **Next defect** or **3 consecutive** with automatic feed on. **Simulated faults** can remove air, open the guard, freeze the cylinder or mask PE-04. Acknowledge, clear the condition, wait for standstill and home, then Reset fault and Start separately. Empty a full bin before resetting. Lost tracking, unreliable inspections and uncertain transfers require Reset simulation.
 - Pause freezes time. Step pauses and executes exactly one scan. Resume runs at 0.25×, 0.5× or 1×. Commands entered while paused take effect on the next scan. Reset simulation restores initial inventory, speed, time, counts and automatic feed.
 - Toggle automatic feed, add one carton if space permits, inspect active positions, display beam paths and bounds, or reset counters. Manual placement is allowed while paused or stopped. New cartons keep distinct serial numbers across counter resets.

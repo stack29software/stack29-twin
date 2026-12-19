@@ -26,7 +26,7 @@ export class Feeder {
   lastFeed = 0;
   private serial = 0;
   private d: Layout;
-  private readonly production: Production;
+  private production: Production;
   private readonly spare: Product[] = [];
   constructor(d: Layout, production: Production, events: ProductEvents) {
     this.events = events;
@@ -52,6 +52,17 @@ export class Feeder {
       pack.appearance !== this.production.good,
       time,
     );
+    this.interval =
+      this.d.feedSeconds +
+      jitter(
+        this.d.simulationSeed,
+        "feed",
+        this.serial + 1,
+        this.d.feedJitterSeconds,
+      );
+  }
+  configure(production: Production) {
+    this.production = production;
     this.interval =
       this.d.feedSeconds +
       jitter(

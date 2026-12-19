@@ -162,6 +162,18 @@ function artwork(c: C, p: ProductDefinition) {
   c.fillRect(0, 880, 1024, 115);
   type(c, 65, 958, p.variant + "    /    ORRIVALE", "bold 60px Georgia", ink);
 }
+export function thumbnail(
+  canvas: HTMLCanvasElement,
+  variant: ProductDefinition["variant"],
+) {
+  const p = d.skus.find((item) => item.variant === variant)!;
+  const c = canvas.getContext("2d")!;
+  c.setTransform(canvas.width / 1024, 0, 0, canvas.height / 624, 0, 0);
+  artwork(c, p);
+  barcode(c, p.barcode);
+  trace(c, p, p.batch);
+  label(c, p.label, 0);
+}
 function print(p: ProductDefinition, a: Appearance) {
   return texture(1024, 1024, (c) => {
     artwork(

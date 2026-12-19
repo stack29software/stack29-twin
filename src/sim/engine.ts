@@ -6,10 +6,15 @@ import type { TrackingComparison } from "./comparison.ts";
 import { Inspections, type InspectionProvider } from "./inspection.ts";
 import { ProductionMeasurements } from "./measurements.ts";
 import { Production } from "./quality.ts";
-import { ProcessHistory } from "./operator.ts";
+import {
+  ProcessHistory,
+  type RecipeSettings,
+  recipeError,
+} from "./operator.ts";
 import { machine, type Layout, type Variant } from "../config.ts";
 import {
   localController,
+  type CabinetDevice,
   type Controller,
   type ControllerInputs,
   type ControllerOutputs,
@@ -47,6 +52,12 @@ function initial(
     return s;
   });
   const inputs: ControllerInputs = {
+    QS01_Power: true,
+    ES01_Latched: false,
+    SA01_Auto: true,
+    SB01_Start: false,
+    SB02_Stop: false,
+    SB03_Reset: false,
     CY01_Extended: false,
     CY01_Retracted: true,
     PE04_RejectConfirmed: false,
@@ -82,6 +93,9 @@ function initial(
     Drive_ActualSpeed: d.speed,
   };
   const outputs = {
+    Feed_Enable: true,
+    Feed_Once: false,
+    CAM01_Inspect: false,
     SV01_Extend: false,
     Drive_Enable: false,
     Drive_SpeedReference: 0,
@@ -113,6 +127,107 @@ function initial(
 
 export class Simulation {
   readonly config: Layout;
+  readonly defaults: RecipeSettings;
+  readonly settings = new Map<Variant, RecipeSettings>();
+  private readonly original: Layout;
+  private release = [0, 0, 0];
+  private panelChanged = -1;
+  get panelMoving() {
+    return this.state.time - this.panelChanged < 0.3;
+  }
+  panel(device: CabinetDevice) {
+    const { inputs: i, time } = this.state;
+    if (!i.QS01_Power && device !== "QS01" && device !== "ES01") return false;
+    switch (device) {
+      case "QS01":
+        i.QS01_Power = !i.QS01_Power;
+        this.command("stop");
+        break;
+      case "ES01":
+        i.ES01_Latched = !i.ES01_Latched;
+        this.command("stop");
+        break;
+      case "SA01":
+        if (
+          !this.sequence.canChangeMode(i) ||
+          this.requests.command !== null ||
+          i.SB01_Start
+        )
+          return false;
+        i.SA01_Auto = !i.SA01_Auto;
+        this.command("stop");
+        break;
+      case "SB01":
+        i.SB01_Start = true;
+        this.release[0] = time + 0.15;
+        break;
+      case "SB02":
+        i.SB02_Stop = true;
+        this.release[1] = time + 0.15;
+        this.command("stop");
+        break;
+      case "SB03":
+        i.SB03_Reset = true;
+        this.release[2] = time + 0.15;
+        break;
+    }
+    this.panelChanged = time;
+    return true;
+  }
+  get canConfigure() {
+    return (
+      this.sequence.canChangeMode(this.state.inputs) &&
+      !this.sequence.target &&
+      !this.requests.command
+    );
+  }
+  setRamps(accel: number, decel: number) {
+    const d = this.config,
+      l = d.operatorLimits;
+    if (
+      !this.canConfigure ||
+      ![accel, decel].every(
+        (n) => n >= l.rampMin && n <= l.rampMax && Number.isFinite(n),
+      )
+    )
+      return false;
+    d.accelerationSeconds = accel;
+    d.decelerationSeconds = decel;
+    return true;
+  }
+  applyRecipe(variant: Variant, value: RecipeSettings) {
+    const d = this.config;
+    if (
+      !this.canConfigure ||
+      !this.sequence.cleared ||
+      !d.skus.some((p) => p.variant === variant) ||
+      recipeError(
+        value,
+        d.operatorLimits,
+        d.pack[0],
+        d.metresPerHz,
+        d.limitHz,
+        d.minHz,
+      ) ||
+      value.feedSeconds <= d.feedJitterSeconds
+    )
+      return false;
+    this.settings.set(variant, { ...value });
+    if (variant !== this.production.recipe.expected.variant)
+      this.production = this.production.changeVariant(d, variant);
+    this.tracking.recipe = this.production.recipe.id;
+    d.sku = variant;
+    d.spacing = value.spacing;
+    d.feedSeconds = value.feedSeconds;
+    d.tracking.minPitch = d.pack[0] + d.spacing;
+    d.tracking.expectedPitch = Math.max(
+      d.tracking.minPitch,
+      value.hz * d.metresPerHz * d.feedSeconds,
+    );
+    this.feeder.configure(this.production);
+    this.requestFrequency(value.hz);
+    return true;
+  }
   history: ProcessHistory;
   production: Production;
   readonly inspection: Inspections;
@@ -152,6 +267,15 @@ export class Simulation {
       d.maxProducts >= d.parcels.length
     ))
       throw Error("Invalid drive, inventory or timing configuration");
+    this.original = d;
+    this.defaults = {
+      hz: d.defaultHz,
+      feedSeconds: d.feedSeconds,
+      spacing: d.spacing,
+    };
+    d = { ...d, tracking: { ...d.tracking } };
+    d.stoppingDistance = d.tracking.stoppingDistance = (v: number) =>
+      (v * v * d.decelerationSeconds) / (2 * d.maxSpeed);
     this.config = d;
     this.controller = controller;
     this.requests = { command: null, speed: d.speed };
@@ -177,6 +301,7 @@ export class Simulation {
     this.sequence = new RejectSequence(
       this.tracking,
       this.config.rejectTimeouts,
+      this.config.length + this.config.pack[0],
     );
     this.history = new ProcessHistory(this.state.inputs);
     this.history.scan(this.state.inputs, this.state.mechanical, 0, 0);
@@ -217,6 +342,7 @@ export class Simulation {
         this.requests.command === "resetFault")
     )
       return;
+    if (this.requests.command === "stop" && command !== "stop") return;
     this.requests.command = command;
     if (command === "reset") this.requests.speed = this.config.speed;
   }
@@ -242,6 +368,21 @@ export class Simulation {
   }
   reset(variant: Variant = this.production.recipe.expected.variant) {
     this.inspection.reset();
+    this.release.fill(0);
+    this.panelChanged = -1;
+    this.settings.clear();
+    const base = this.original;
+    Object.assign(this.config, {
+      sku: variant,
+      feedSeconds: base.feedSeconds,
+      spacing: base.spacing,
+      accelerationSeconds: base.accelerationSeconds,
+      decelerationSeconds: base.decelerationSeconds,
+    });
+    Object.assign(this.config.tracking, {
+      minPitch: base.tracking.minPitch,
+      expectedPitch: base.tracking.expectedPitch,
+    });
     const old = this.production;
     if (old.recipe.expected.variant !== variant) {
       this.production = new Production(this.config, variant);
@@ -272,6 +413,7 @@ export class Simulation {
     this.sequence = new RejectSequence(
       this.tracking,
       this.config.rejectTimeouts,
+      this.config.length + this.config.pack[0],
     );
     this.history = new ProcessHistory(this.state.inputs);
     this.history.scan(this.state.inputs, this.state.mechanical, 0, 0);
@@ -299,6 +441,7 @@ export class Simulation {
   introduce() {
     const m = this.state.mechanical;
     const ok = this.feeder.feed(this.state.time, m.travel, m.speed, true);
+    if (ok) this.sequence.invalidateClear();
     this.publishCounts();
     return ok;
   }
@@ -321,6 +464,9 @@ export class Simulation {
       this.ack = null;
     }
     this.acceptedHz = this.requests.speed / d.metresPerHz;
+    if (s.time >= this.release[0]) s.inputs.SB01_Start = false;
+    if (s.time >= this.release[1]) s.inputs.SB02_Stop = false;
+    if (s.time >= this.release[2]) s.inputs.SB03_Reset = false;
     const prior = s.mode;
     this.station.publish(s.inputs);
     s.mode = (this.controller ?? this.sequence).scan(
@@ -371,20 +517,23 @@ export class Simulation {
       d.stepSeconds,
     );
     const request = this.tracking.sample(i, s.time);
-    i.Inspection_Trigger = !!request;
-    i.Inspection_TriggerId = request?.requestId ?? 0;
-    if (request) {
+    i.Inspection_Trigger = !!request || s.outputs.CAM01_Inspect;
+    i.Inspection_TriggerId =
+      request?.requestId ??
+      (s.outputs.CAM01_Inspect ? this.tracking.nextRequest() : 0);
+    if (i.Inspection_Trigger) {
       // Resolve the physical pack at the lens independently of the tracking ID.
       this.lensPack = s.products.find(
         (p) =>
           Math.abs(p.x - d.vision.x) <= (d.vision.fovWidth - d.pack[0]) / 2,
       );
-      this.measurements.acquire(request, this.lensPack?.id, s.time);
+      if (request)
+        this.measurements.acquire(request, this.lensPack?.id, s.time);
       this.inspection.acquire(
-        request.requestId!,
-        request.id,
+        i.Inspection_TriggerId,
+        request?.id ?? 0,
         this.production.recipe,
-        request.triggerTime,
+        request?.triggerTime ?? s.time,
         s.time,
       );
       this.lensPack = undefined;
@@ -401,16 +550,26 @@ export class Simulation {
       this.sequence,
       s.inputs,
       s.outputs,
-      result,
+      result?.correlationId === 0 ? undefined : result,
     );
     this.comparison?.update(this.tracking, s.products, s.time);
     this.feeder.discharge(s.time);
-    this.feeder.feed(s.time, m.travel, m.speed);
+    if (s.outputs.Feed_Enable || s.outputs.Feed_Once)
+      this.feeder.feed(s.time, m.travel, m.speed, s.outputs.Feed_Once);
     this.publishCounts();
     s.inputs.Drive_ActualSpeed = m.speed;
     s.inputs.Drive_Running = m.running;
     s.inputs.Drive_Ready = m.ready && !m.fault;
-    this.history.scan(s.inputs, m, s.time, d.stepSeconds);
+    this.history.scan(
+      s.inputs,
+      m,
+      s.time,
+      d.stepSeconds,
+      this.tracking,
+      this.sequence,
+      result,
+      s.outputs.SV01_Extend ? d.cy.extendSeconds : -d.cy.retractSeconds,
+    );
   }
   step() {
     if (this.hidden) return;

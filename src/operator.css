@@ -672,3 +672,333 @@
     font-size: 22px;
   }
 }
+
+/* IC-01 additions use the original panel spacing, rules and signal colours. */
+.twin .operator nav button {
+  position: relative;
+  padding-inline: 5px;
+  gap: 7px;
+}
+.twin .operator .alarmBadge {
+  position: absolute;
+  right: 4px;
+  top: 3px;
+  font-size: 11px;
+  background: #aa302e;
+  color: white;
+  border-radius: 10px;
+  min-width: 17px;
+  padding: 1px 4px;
+}
+.twin .operator .warning {
+  color: #a32323;
+}
+.twin .operator .passed {
+  color: #10694d;
+}
+.twin .operator summary {
+  cursor: pointer;
+  color: var(--blue);
+  font-weight: 620;
+  padding: 8px 0;
+}
+.twin .operator .schematic g[role="button"] {
+  cursor: pointer;
+}
+.twin .operator .schematic g[role="button"]:is(:hover, :focus-visible) {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+.twin .operator .schematic.plan text {
+  font-size: 15px;
+}
+.twin .operator .schematic.pneumatic text {
+  font-size: 16px;
+}
+.twin .operator .plan {
+  margin: 8px auto;
+}
+.twin .operator .plan svg {
+  max-height: clamp(184px, 30vh, 235px);
+}
+.twin .operator .signals.manual {
+  gap: 8px;
+  margin-top: 8px;
+}
+.twin .operator .manual button {
+  padding-inline: 11px;
+}
+.twin .operator .rampEdit {
+  margin-bottom: 10px;
+}
+.twin .operator .driveLayout form p {
+  margin-bottom: 0;
+}
+.twin .operator .rowInputs,
+.twin .operator .driveData,
+.twin .operator .legendRow,
+.twin .operator .param {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.twin .operator .driveData,
+.twin .operator .legendRow {
+  font-size: 14px;
+  padding-block: 9px;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--rule);
+}
+.twin .operator .driveLayout .trend svg {
+  height: clamp(110px, 18vh, 161px);
+}
+.twin .operator .rowInputs input,
+.twin .operator .param input {
+  font-size: 19px;
+  height: 44px;
+}
+.twin .operator .rowInputs button {
+  flex-shrink: 0;
+}
+.twin .operator .recipeGrid,
+.twin .operator .visionGrid,
+.twin .operator .rejectGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.18fr);
+  gap: 32px;
+}
+.twin .operator .rejectGrid {
+  grid-template-columns: minmax(0, 1.27fr) minmax(0, 1fr);
+  gap: 22px;
+  align-items: center;
+}
+.twin .operator .recipeGrid > div:first-child {
+  border-right: 1px solid var(--rule);
+  padding-right: 30px;
+}
+.twin .operator select {
+  font: inherit;
+  font-weight: 620;
+  max-width: 100%;
+  height: 44px;
+  color: var(--ink);
+  background: white;
+  border: 1px solid #a6b7c4;
+  border-radius: 4px;
+  padding: 0 10px;
+}
+.twin .operator .recipeGrid select {
+  display: block;
+  width: 100%;
+  margin-top: 5px;
+}
+.twin .operator .recipeGrid canvas {
+  width: min(225px, 100%);
+  display: block;
+  margin: 14px auto;
+}
+.twin .operator .recipeGrid h3 {
+  margin: 0;
+}
+.twin .operator .param {
+  border-block-start: 1px solid var(--rule);
+  padding: 9px 0;
+}
+.twin .operator .param input {
+  width: 33%;
+}
+.twin .operator .param small {
+  display: block;
+  color: #495f6e;
+}
+.twin .operator .clearLine {
+  background: #f2f6f8;
+  border-block: 1px solid var(--rule);
+  font-size: 14px;
+  padding: 12px;
+}
+.twin .operator .clearLine p {
+  margin: 0 0 8px;
+}
+.twin .operator .times.compact {
+  margin: 9px 0;
+  font-size: 14px;
+}
+.twin .operator .times.compact p {
+  padding: 7px 0;
+}
+.twin .operator .times.compact b {
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.twin .operator .productionTimes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 28px;
+}
+.twin .operator .thirds {
+  padding-block: 10px;
+}
+.twin .operator .thirds + .thirds {
+  border-top: 0;
+}
+.twin .operator .capture {
+  background: #16293a;
+  color: white;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4/3;
+}
+.twin .operator .capture canvas {
+  width: 100%;
+  height: auto;
+}
+.twin .operator .inspectionTotals {
+  display: flex;
+  flex-wrap: wrap;
+  background: #f2f6f8;
+  padding-block: 10px;
+  margin: 10px 0;
+}
+.twin .operator .inspectionTotals .value {
+  padding-inline: 10px;
+  flex: auto;
+}
+.twin .operator .inspectionTotals .value span {
+  font-size: 12px;
+}
+.twin .operator .inspectionTotals .value strong {
+  font-size: 22px;
+}
+.twin .operator .history p {
+  margin: 0;
+  border-top: 1px solid var(--rule);
+  padding: 8px 0;
+  font-size: 14px;
+}
+.twin .operator .ioRow {
+  grid-template-columns: 80px minmax(0, 1.25fr) minmax(0, 1.2fr) minmax(
+      96px,
+      0.7fr
+    );
+  overflow-wrap: anywhere;
+}
+.twin .operator .alarmEvent details {
+  flex: 1;
+  min-width: min(255px, 100%);
+}
+.twin .operator .alarmEvent p {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 970px) {
+  .twin .operator nav button {
+    flex-direction: column;
+    font-size: 12px;
+    gap: 2px;
+    padding: 0;
+    min-height: 54px;
+  }
+  .twin .operator .panelTop {
+    gap: 10px;
+  }
+  .twin .operator .panelTop span {
+    font-size: 14px;
+    padding-left: 10px;
+  }
+  .twin .operator .value {
+    padding-inline: 10px;
+  }
+  .twin .operator .signals {
+    gap: 12px;
+  }
+  .twin .operator .signals .signal {
+    font-size: 13px;
+  }
+  .twin .operator .recipeGrid,
+  .twin .operator .visionGrid,
+  .twin .operator .rejectGrid {
+    gap: 14px;
+  }
+  .twin .operator .recipeGrid > div:first-child {
+    padding-right: 12px;
+  }
+}
+@media (max-width: 720px) {
+  .twin .operator nav {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .twin .operator nav button {
+    flex-direction: row;
+    font-size: 12px;
+    gap: 4px;
+    min-height: 45px;
+    border-top: 1px solid var(--rule);
+  }
+  .twin .operator nav svg {
+    width: 16px;
+  }
+  .twin .operator .recipeGrid,
+  .twin .operator .visionGrid,
+  .twin .operator .rejectGrid,
+  .twin .operator .productionTimes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .twin .operator .recipeGrid > div:first-child {
+    border: none;
+    padding: 0;
+  }
+  .twin .operator .ioRow {
+    grid-template-columns: 54px minmax(0, 1fr) 78px;
+  }
+  .twin .operator .plan {
+    overflow-x: auto;
+  }
+  .twin .operator .plan svg {
+    min-width: 545px;
+  }
+  .twin .operator .panelFoot .mode {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .twin .operator .panelFoot button {
+    min-width: 60px;
+    padding-inline: 7px;
+  }
+  .twin .operator .sectionTitle {
+    gap: 5px;
+  }
+  .twin .operator .panelFoot button i {
+    display: none;
+  }
+  .twin .operator .panelFoot .mode strong {
+    font-size: 14px;
+  }
+  .twin .operator .panelFoot .mode small {
+    display: block;
+  }
+}
+@media (max-width: 460px) {
+  .twin .operator nav button {
+    flex-direction: column;
+    gap: 1px;
+    font-size: 11px;
+  }
+  .twin .operator nav svg {
+    height: 16px;
+  }
+}
+@media (max-height: 510px) and (min-width: 570px) {
+  .twin .operator nav {
+    display: flex;
+  }
+  .twin .operator nav button {
+    flex-direction: column;
+    min-height: 44px;
+    font-size: 11px;
+  }
+  .twin .operator .panelTop span {
+    display: none;
+  }
+}

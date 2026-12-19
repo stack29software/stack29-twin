@@ -1,3 +1,8 @@
+import type { Layout, Variant, ProductDefinition } from "../config.ts";
+import type { CabinetDevice, ManualAction } from "./io.ts";
+import type { RejectSequence } from "./sequence.ts";
+import type { ProductTracker } from "./tracking.ts";
+import type { InspectionResult } from "./inspection.ts";
 import type {
   ControllerInputs,
   ControllerOutputs,
@@ -6,7 +11,61 @@ import type {
 import type { DriveFeedback } from "./mechanics.ts";
 import type { Simulation } from "./engine.ts";
 
+export interface RecipeSettings {
+  hz: number;
+  feedSeconds: number;
+  spacing: number;
+}
+export function recipeError(
+  v: RecipeSettings,
+  l: Layout["operatorLimits"],
+  length: number,
+  metresPerHz: number,
+  maxHz: number,
+  minHz: number,
+) {
+  if (!Number.isFinite(v.hz) || v.hz <= 0 || v.hz < minHz || v.hz > maxHz)
+    return "Choose a positive frequency within the drive range.";
+  if (!(v.feedSeconds >= l.intervalMin && v.feedSeconds <= l.intervalMax))
+    return (
+      "Feed interval must be " + l.intervalMin + "–" + l.intervalMax + " s."
+    );
+  if (!(v.spacing >= l.spacingMin && v.spacing <= l.spacingMax))
+    return (
+      "Minimum gap must be " +
+      l.spacingMin * 1000 +
+      "–" +
+      l.spacingMax * 1000 +
+      " mm."
+    );
+  if (v.feedSeconds * v.hz * metresPerHz + 1e-9 < length + v.spacing)
+    return "Increase frequency or feed interval to maintain the minimum gap.";
+  return "";
+}
+export function cellState(
+  seq: RejectSequence,
+  i: ControllerInputs,
+  mode: OperatingState,
+) {
+  if (!i.QS01_Power) return "Power off";
+  if (i.ES01_Latched) return "Emergency stop";
+  if (seq.fault || mode === "Faulted") return "Faulted";
+  if (!i.SA01_Auto) return i.Drive_Running ? "Jogging" : "Manual";
+  if (seq.rejecting)
+    return seq.state === "DeceleratingForReject"
+      ? "Decelerating"
+      : seq.state === "Retracting" || seq.state === "AwaitingHome"
+        ? "Retracting"
+        : "Rejecting";
+  if (seq.state === "ResumingProduction") return "Resuming";
+  return mode === "Stopping" ? "Decelerating" : mode;
+}
 export type OperatorCommand =
+  | { type: "panel"; device: CabinetDevice }
+  | { type: "manual"; action: ManualAction }
+  | { type: "recipe"; variant: Variant; settings: RecipeSettings }
+  | { type: "ramps"; accel: number; decel: number }
+  | { type: "drain" | "resetFault" | "emptyBin" }
   | { type: "start" | "stop" | "resetProduction" }
   | { type: "setFrequency"; hz: number }
   | { type: "acknowledge"; id: number };
@@ -18,6 +77,16 @@ export interface OperatorSetpoints {
   maxHz: number;
 }
 export interface ProductionInfo {
+  accepted: number;
+  rejected: number;
+  rolling: number | null;
+  throughput: number | null;
+  starts: number;
+  cycles: number;
+  productive: number;
+  faultSeconds: number;
+  rejectSeconds: number;
+  averageCycle: number | null;
   infeed: number;
   outfeed: number;
   perMinute: number | null;
@@ -26,6 +95,8 @@ export interface ProductionInfo {
   sinceOutfeed: number | null;
 }
 export interface AlarmInfo {
+  signals: string;
+  source: "drive" | "sequence";
   id: number;
   equipment: string;
   description: string;
@@ -39,6 +110,39 @@ export interface TrendPoint {
   actual: number;
 }
 export interface ControllerStatus {
+  cellState: string;
+  extensionEstimate: number;
+  limits: Layout["operatorLimits"];
+  recipe: {
+    active: Variant;
+    products: Pick<
+      ProductDefinition,
+      "variant" | "barcode" | "batch" | "sku" | "size" | "artwork" | "label"
+    >[];
+    defaults: RecipeSettings;
+    settings: Partial<Record<Variant, RecipeSettings>>;
+    metresPerHz: number;
+  };
+  canConfigure: boolean;
+  canChangeMode: boolean;
+  cleared: boolean;
+  draining: boolean;
+  reject: {
+    state: string;
+    target?: number;
+    duration: number;
+    fault: string | null;
+    active: boolean;
+  };
+  tracks: { id: number; position: number; reject: boolean }[];
+  vision: {
+    history: InspectionResult[];
+    completed: number;
+    passed: number;
+    failed: number;
+    noRead: number;
+    errors: number;
+  };
   inputs: ControllerInputs;
   outputs: ControllerOutputs;
   drive: DriveFeedback;
@@ -62,22 +166,79 @@ export interface OperatorPort {
 export class AlarmHistory {
   events: AlarmInfo[] = [];
   private serial = 0;
-  private active?: AlarmInfo;
-  sample(fault: boolean, time: number) {
-    if (fault && !this.active) {
-      this.active = {
-        id: ++this.serial,
-        equipment: "VFD-01",
-        description: "Drive fault",
-        raised: time,
-        acknowledged: null,
-        returned: null,
-      };
-      this.events.unshift(this.active);
-      if (this.events.length > 32) this.events.pop();
-    } else if (!fault && this.active) {
-      this.active.returned = time;
-      this.active = undefined;
+  private drive?: AlarmInfo;
+  private sequence?: AlarmInfo;
+  private add(
+    source: AlarmInfo["source"],
+    equipment: string,
+    description: string,
+    signals: string,
+    time: number,
+  ) {
+    const a: AlarmInfo = {
+      id: ++this.serial,
+      source,
+      equipment,
+      description,
+      signals,
+      raised: time,
+      acknowledged: null,
+      returned: null,
+    };
+    this.events.unshift(a);
+    if (this.events.length > 32) {
+      let k = this.events.length - 1;
+      while (this.events[k].returned === null) k--;
+      this.events.splice(k, 1);
+    }
+    return a;
+  }
+  sample(fault: boolean, time: number, seq?: RejectSequence) {
+    if (fault && !this.drive)
+      this.drive = this.add(
+        "drive",
+        "VFD-01",
+        "Drive fault",
+        "Drive_Ready · Drive_Running",
+        time,
+      );
+    if (!fault && this.drive) {
+      this.drive.returned = time;
+      this.drive = undefined;
+    }
+    if (seq?.fault && !this.sequence) {
+      const reason = seq.fault;
+      const [id, signals] = reason.includes("ressure")
+        ? ["PS-01", "PS01_PressureAvailable"]
+        : reason.includes("Guard")
+          ? ["GS-01", "GS01_GuardClosed"]
+          : reason.includes("Emergency")
+            ? ["ES01", "ES01_Latched"]
+            : reason.includes("isolated")
+              ? ["QS01", "QS01_Power"]
+              : reason.includes("bin")
+                ? ["PE-05", "PE05_BinFull · Bin_ServiceActive"]
+                : reason.includes("confirmation")
+                  ? ["PE-04", "PE04_RejectConfirmed"]
+                  : reason.includes("inspection")
+                    ? [
+                        "CAM-01",
+                        "Inspection_Status · Inspection_ResultAvailable",
+                      ]
+                    : reason.includes("Cylinder")
+                      ? [
+                          "CY-01",
+                          "CY01_Retracted · CY01_Extended · SV01_Extend",
+                        ]
+                      : ["ENC-01", "ENC01_Valid · ENC01_Count · Drive_Running"];
+      this.sequence = this.add("sequence", id, reason, signals, time);
+    }
+    if (this.sequence) {
+      if (seq?.acknowledged) this.sequence.acknowledged ??= time;
+      if (!seq?.fault) {
+        this.sequence.returned = time;
+        this.sequence = undefined;
+      }
     }
   }
   acknowledge(id: number, time: number) {
@@ -90,6 +251,16 @@ export class AlarmHistory {
 export class ProcessHistory {
   alarms = new AlarmHistory();
   readonly production: ProductionInfo = {
+    accepted: 0,
+    rejected: 0,
+    rolling: null,
+    throughput: null,
+    starts: 0,
+    cycles: 0,
+    productive: 0,
+    faultSeconds: 0,
+    rejectSeconds: 0,
+    averageCycle: null,
     infeed: 0,
     outfeed: 0,
     perMinute: null,
@@ -97,6 +268,23 @@ export class ProcessHistory {
     operating: 0,
     sinceOutfeed: null,
   };
+  readonly vision: ControllerStatus["vision"] = {
+    history: [],
+    completed: 0,
+    passed: 0,
+    failed: 0,
+    noRead: 0,
+    errors: 0,
+  };
+  private acceptedTimes: number[] = [];
+  private accepted = 0;
+  private confirmed = 0;
+  private running = false;
+  private extended = false;
+  extensionEstimate = 0;
+  private cycleStart: number | null = null;
+  private cycleTotal = 0;
+  private cycleCount = 0;
   private prevIn: boolean;
   private prevOut: boolean;
   private start = 0;
@@ -111,6 +299,7 @@ export class ProcessHistory {
   private size = 0;
   private next = 0;
   constructor(i: ControllerInputs) {
+    this.running = i.Drive_Running;
     this.prevIn = i.PE01_Detected;
     this.prevOut = i.PE02_Detected;
   }
@@ -118,9 +307,31 @@ export class ProcessHistory {
     this.start = time;
     this.exits.length = 0;
     this.production.infeed = this.production.outfeed = 0;
-    this.production.perMinute = null;
+    this.production.perMinute =
+      this.production.throughput =
+      this.production.rolling =
+        null;
+    this.production.accepted = this.production.rejected = 0;
+    this.acceptedTimes.length = 0;
   }
-  scan(i: ControllerInputs, drive: DriveFeedback, time: number, dt: number) {
+  scan(
+    i: ControllerInputs,
+    drive: DriveFeedback,
+    time: number,
+    dt: number,
+    tr?: ProductTracker,
+    seq?: RejectSequence,
+    result?: InspectionResult,
+    strokeSeconds = 1,
+  ) {
+    this.extensionEstimate = i.CY01_Retracted
+      ? 0
+      : i.CY01_Extended
+        ? 1
+        : Math.max(
+            0.06,
+            Math.min(0.94, this.extensionEstimate + dt / strokeSeconds),
+          );
     const p = this.production;
     if (!this.prevIn && i.PE01_Detected) p.infeed++;
     if (!this.prevOut && i.PE02_Detected) {
@@ -142,7 +353,48 @@ export class ProcessHistory {
       p.run += dt;
       p.operating += dt;
     } else p.run = 0;
-    this.alarms.sample(drive.fault, time);
+    if (tr) {
+      if (tr.counts.accepted > this.accepted) {
+        p.accepted++;
+        this.acceptedTimes.push(time);
+      }
+      p.rejected += tr.counts.rejected - this.confirmed;
+      this.accepted = tr.counts.accepted;
+      this.confirmed = tr.counts.rejected;
+    }
+    while (this.acceptedTimes.length && this.acceptedTimes[0] <= time - 60)
+      this.acceptedTimes.shift();
+    p.throughput = window < 5 ? null : (60 * p.accepted) / (time - this.start);
+    p.rolling = window < 5 ? null : (60 * this.acceptedTimes.length) / window;
+    if (i.Drive_Running && !this.running) p.starts++;
+    this.running = i.Drive_Running;
+    if (i.CY01_Extended) this.extended = true;
+    if (i.CY01_Retracted && this.extended) {
+      p.cycles++;
+      this.extended = false;
+    }
+    if (seq?.fault || drive.fault) p.faultSeconds += dt;
+    else if (i.Drive_Running && i.SA01_Auto) p.productive += dt;
+    else if (seq?.rejecting) p.rejectSeconds += dt;
+    if (seq?.rejecting) this.cycleStart ??= time - dt;
+    else if (this.cycleStart !== null) {
+      if (!seq?.fault || seq.fault === "Reject bin full") {
+        this.cycleTotal += time - dt - this.cycleStart;
+        p.averageCycle = this.cycleTotal / ++this.cycleCount;
+      }
+      this.cycleStart = null;
+    }
+    if (result) {
+      const v = this.vision;
+      v.history.unshift({ ...result });
+      if (v.history.length > 12) v.history.pop();
+      v.completed++;
+      if (result.status === "Pass") v.passed++;
+      else if (result.status === "Fail") v.failed++;
+      else if (result.status === "No read") v.noRead++;
+      else v.errors++;
+    }
+    this.alarms.sample(drive.fault, time, seq);
     if (time + 1e-9 >= this.next) {
       const slot = this.ring[this.cursor];
       slot.time = time;
@@ -167,10 +419,67 @@ export class ProcessHistory {
 export function localOperator(sim: Simulation): OperatorPort {
   return {
     send(request) {
+      const q = sim.sequence,
+        i = sim.state.inputs;
+      if (request.type === "panel") return sim.panel(request.device);
+      if (!i.QS01_Power) return false;
+      if (request.type === "emptyBin")
+        return (
+          i.PE05_BinFull &&
+          !i.Drive_Running &&
+          i.CY01_Retracted &&
+          !q.rejecting &&
+          sim.station.empty()
+        );
+      if (request.type === "ramps")
+        return sim.setRamps(request.accel, request.decel);
+      if (request.type === "recipe")
+        return sim.applyRecipe(request.variant, request.settings);
+      if (request.type === "manual") {
+        if (
+          i.SA01_Auto ||
+          q.fault ||
+          q.rejecting ||
+          i.Drive_Running ||
+          i.Bin_ServiceActive ||
+          i.Inspection_Busy ||
+          i.ES01_Latched ||
+          !i.GS01_GuardClosed ||
+          !i.PS01_PressureAvailable ||
+          sim.requests.command !== null
+        )
+          return false;
+        if (
+          request.action !== "retract" &&
+          (!i.CY01_Retracted || q.valveManual || q.jogActive)
+        )
+          return false;
+        if (request.action === "extend" && !q.cleared) return false;
+        sim.command(request.action);
+        return true;
+      }
+      if (
+        request.type === "start" &&
+        (!i.SA01_Auto || !!q.fault || i.ES01_Latched || i.Bin_ServiceActive)
+      )
+        return false;
+      if (
+        request.type === "drain" &&
+        (!i.SA01_Auto || q.fault || q.draining || q.rejecting)
+      )
+        return false;
+      if (request.type === "setFrequency" && (q.rejecting || q.jogActive))
+        return false;
       if (request.type === "setFrequency")
         return sim.requestFrequency(request.hz);
-      if (request.type === "acknowledge") sim.acknowledge(request.id);
-      else if (request.type === "resetProduction") sim.resetProduction();
+      if (request.type === "acknowledge") {
+        const alarm = sim.history.alarms.events.find(
+          (e) => e.id === request.id,
+        );
+        if (alarm?.source === "sequence" && alarm.returned === null)
+          sim.command("acknowledgeFault");
+        else sim.acknowledge(request.id);
+      } else if (request.type === "resetProduction") sim.resetProduction();
       else sim.command(request.type);
       return true;
     },
@@ -186,7 +495,48 @@ export function localOperator(sim: Simulation): OperatorPort {
         actualHz,
         motorRPM,
       } = m;
+      const q = sim.sequence,
+        v = sim.history.vision;
       return {
+        cellState: cellState(q, inputs, fault ? "Faulted" : mode),
+        extensionEstimate: sim.history.extensionEstimate,
+        limits: { ...d.operatorLimits },
+        canConfigure: sim.canConfigure,
+        canChangeMode: q.canChangeMode(inputs),
+        cleared: q.cleared,
+        draining: q.draining,
+        recipe: {
+          active: sim.production.recipe.expected.variant,
+          products: d.skus.map(
+            ({ sku, variant, barcode, batch, size, artwork, label }) => ({
+              sku,
+              variant,
+              barcode,
+              batch,
+              size: [...size] as typeof size,
+              artwork,
+              label: [...label] as typeof label,
+            }),
+          ),
+          defaults: { ...sim.defaults },
+          settings: Object.fromEntries(
+            Array.from(sim.settings, ([key, r]) => [key, { ...r }]),
+          ),
+          metresPerHz: d.metresPerHz,
+        },
+        tracks: sim.tracking.active.map((t) => ({
+          id: t.id,
+          position: (t.centre - d.tailX) / (d.end - d.tailX),
+          reject: t.rejectRequired,
+        })),
+        reject: {
+          state: q.state,
+          target: q.target?.id,
+          duration: q.duration,
+          fault: q.fault,
+          active: q.rejecting,
+        },
+        vision: { ...v, history: v.history.map((r) => ({ ...r })) },
         time,
         mode: fault ? "Faulted" : mode,
         inputs: { ...inputs },

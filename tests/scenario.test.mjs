@@ -55,13 +55,15 @@ test("a replacement drive controller sees only process I/O and preserves the def
         assert.deepEqual(Object.keys(r).sort(), ["command", "speed"]);
         assert.ok(
           Object.keys(i).every((key) =>
-            /^(PE0[12345]|Bin|CY01|GS01|PS01|ENC01|Inspection|Drive)_/.test(
+            /^(PE0[12345]|Bin|SB0[123]|SA01|ES01|QS01|CY01|GS01|PS01|ENC01|Inspection|Drive)_/.test(
               key,
             ),
           ),
         );
         assert.ok(
-          Object.keys(o).every((key) => /^(Drive|StackLight|SV01)_/.test(key)),
+          Object.keys(o).every((key) =>
+            /^(Drive|Feed|CAM01|StackLight|SV01)_/.test(key),
+          ),
         );
       }
       assert.ok(

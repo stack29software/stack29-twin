@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from "react";
 import { useThree } from "@react-three/fiber";
 import { Vector3 } from "three";
+import { cellState } from "./sim/operator";
 import { machine as d } from "./config";
 import type { Runtime } from "./runtime";
 import { texture } from "./model/parts";
@@ -31,10 +32,14 @@ export function PanelFace({
     const c = map.image.getContext("2d")!;
     let previous = "";
     const draw = () => {
-      const { mechanical: m, mode, inputs: i } = runtime.sim.state;
-      const count = runtime.sim.history.production.outfeed;
+      const { mechanical: m, inputs: i } = runtime.sim.state;
+      const mode = cellState(runtime.sim.sequence, i, runtime.sim.state.mode);
+      const sku = runtime.sim.production.recipe.id;
+      const count = runtime.sim.history.production.accepted;
       const key = [
         mode,
+        sku,
+        i.SA01_Auto,
         m.actualHz.toFixed(1),
         count,
         i.PE01_Detected,
@@ -42,13 +47,20 @@ export function PanelFace({
       ].join("/");
       if (key === previous) return;
       previous = key;
+      if (!i.QS01_Power) {
+        c.fillStyle = "#0c1116";
+        c.fillRect(0, 0, 640, 360);
+        map.needsUpdate = true;
+        invalidate();
+        return;
+      }
       c.fillStyle = "#102234";
       c.fillRect(0, 0, 640, 360);
       c.fillStyle = "#223b50";
       c.fillRect(0, 0, 640, 76);
       c.font = "bold 35px Arial";
       c.fillStyle = "white";
-      c.fillText("CV-01", 24, 51);
+      c.fillText("IC-01 · " + sku, 24, 51);
       c.textAlign = "right";
       c.fillStyle = mode === "Running" ? "#70e6b8" : "#ffd181";
       c.fillText(mode, 612, 51);
@@ -56,7 +68,7 @@ export function PanelFace({
       c.fillStyle = "#bdd1e1";
       c.font = "26px Arial";
       c.fillText("VFD-01", 26, 127);
-      c.fillText("CARTONS", 360, 127);
+      c.fillText("ACCEPTED", 360, 127);
       c.fillStyle = "white";
       c.font = "bold 59px Arial";
       c.fillText(m.actualHz.toFixed(1) + " Hz", 24, 198);
@@ -73,7 +85,12 @@ export function PanelFace({
       }
       c.fillStyle = "#d9e5f1";
       c.font = "24px Arial";
-      c.fillText("Stack29     /     Simulated controller", 24, 337);
+      c.fillText(
+        "Stack29     /     Simulated controller     /     " +
+          (i.SA01_Auto ? "Auto" : "Manual"),
+        24,
+        337,
+      );
       map.needsUpdate = true;
       invalidate();
     };
@@ -85,26 +102,63 @@ export function PanelFace({
       gl.domElement.style.cursor = "";
     };
   }, [runtime, map, invalidate, gl]);
+  const { pitch, buttons, isolatorX, isolator, stop } = d.panel;
   return (
-    <mesh
-      name="HMI-01"
-      position={panelCenter}
-      rotation-y={d.cabinetAngle}
-      onPointerOver={() => {
-        gl.domElement.style.cursor = "pointer";
-      }}
-      onPointerOut={() => {
-        gl.domElement.style.cursor = "";
-      }}
-      onClick={(e) => {
-        if (e.delta < 5 && e.button === 0) {
+    <>
+      <group position={d.enclosure} rotation-y={d.cabinetAngle}>
+        {(
+          [
+            ["SA01", -1.5 * pitch, buttons, 0.052, 0.028],
+            ["SB01", -pitch / 2, buttons, 0.052, 0.014],
+            ["SB02", pitch / 2, buttons, 0.052, 0.016],
+            ["SB03", 1.5 * pitch, buttons, 0.052, 0.014],
+            ["ES01", 0, stop, 0.084, 0.036],
+            ["QS01", isolatorX, isolator, 0.084, 0.045],
+          ] as const
+        ).map(([id, x, y, size, depth]) => (
+          <mesh
+            key={id}
+            name={id + "-touch"}
+            position={[x, y, d.cabinet[2] / 2 + 0.025 + depth]}
+            visible={false}
+            onPointerOver={() => {
+              gl.domElement.style.cursor = "pointer";
+            }}
+            onPointerOut={() => {
+              gl.domElement.style.cursor = "";
+            }}
+            onClick={(e) => {
+              if (e.delta >= 5 || e.button !== 0) return;
+              e.stopPropagation();
+              runtime.operator.send({ type: "panel", device: id });
+              runtime.refresh();
+            }}
+          >
+            <planeGeometry args={[size, size]} />
+            <meshBasicMaterial />
+          </mesh>
+        ))}
+      </group>
+      <mesh
+        name="HMI-01"
+        position={panelCenter}
+        rotation-y={d.cabinetAngle}
+        onPointerOver={() => {
+          gl.domElement.style.cursor = "pointer";
+        }}
+        onPointerOut={() => {
           gl.domElement.style.cursor = "";
-          open();
-        }
-      }}
-    >
-      <planeGeometry args={[0.339, 0.191]} />
-      <meshBasicMaterial map={map} />
-    </mesh>
+        }}
+        onClick={(e) => {
+          if (e.delta < 5 && e.button === 0) {
+            gl.domElement.style.cursor = "";
+            open();
+          }
+        }}
+      >
+        <planeGeometry args={[0.339, 0.191]} />
+        <meshBasicMaterial map={map} />
+      </mesh>
+    </>
   );
 }

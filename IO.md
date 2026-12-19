@@ -28,9 +28,9 @@ Directions in `src/sim/io.ts` use controller perspective. The controller samples
 | M-01 | motorRPM | Number, 0–1450 rpm | Frequency-proportional motor speed |
 | VFD-01 | enabled, ready, running, fault | Boolean | Drive feedback. No fault generator is installed |
 
-Production counts PE-01 and PE-02 rising edges. PE-02 detects cartons before physical discharge. Occupancy at initialisation or reset generates no edge. Throughput uses PE-02 rises over the last 60 simulated seconds, scaled to cartons/min using elapsed time when shorter. The first five seconds display a dash. At rest the rate displays zero and the window ages. Run timers accumulate on running feedback, including deceleration. A confirmed production reset clears counts and rate only. The last PE-02 time, run timers and sensor states persist. Debug inventory counters are independent.
+Production retains raw PE-01 and PE-02 rises. Displayed throughput uses accepted tracking completions per elapsed minute since counter reset, including stops and faults. The rolling figure uses up to 60 seconds. Both wait five seconds. Rejection percentage uses accepted plus confirmed rejects. Counter resets preserve timers, active records and independent evaluation.
 
-The alarm history holds up to 32 VFD fault events with simulation timestamps for onset, acknowledgement and return to normal. Acknowledgement never clears the underlying condition or requests a restart. The normal demo creates no alarm events.
+The alarm history holds up to 32 drive and sequence fault events with simulation timestamps for onset, acknowledgement and return to normal. Acknowledgement never clears the underlying condition or requests a restart. The normal demo creates no alarm events.
 
 ENC01_Count is an unsigned 32-bit counter. ENC01_Delta is the signed change over a scan, ENC01_Direction is its sign, ENC01_Speed is measured forward speed in m/s and ENC01_Valid indicates usable feedback. PE01_Latch, PE02_Latch and PE03_Latch hold the integer count at the detected transition for one scan. PE-01 also latches the trailing edge. Zeroing requires a stopped conveyor and an empty tracking queue.
 
@@ -47,3 +47,7 @@ PE03_Detected uses the same swept detection and latch as PE01_Detected. Inspecti
 | Out | SV01_Extend | Monostable 5/2 valve, energise to extend and de-energise to return. Loss of pressure freezes motion. |
 
 These simulation interlocks have no validated safety function. Operator requests `acknowledgeFault` and `resetFault` are distinct from Start. A missed decision deadline, missing result or tracking error stops the drive and inhibits restart until a complete simulation reset.
+
+## CP-01
+
+QS01_Power, ES01_Latched, SA01_Auto and momentary SB01_Start, SB02_Stop and SB03_Reset are inputs. Feed_Enable, Feed_Once and CAM01_Inspect are controller outputs. A manual test acquisition has correlation ID zero and cannot complete a production track. The typed signal schedule in `src/sim/schedule.ts` supplies the read-only HMI table.

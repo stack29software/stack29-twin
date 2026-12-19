@@ -314,8 +314,17 @@ export function motion(root: T.Group, m: Palette) {
         >
       ).material,
   );
-  // The simulation has no control-power input. The controller remains powered through Stop.
-  indicators[0].emissiveIntensity = 0.48;
+  const selector = root.getObjectByName("SA01-lever")!,
+    isolator = root.getObjectByName("QS01-handle")!,
+    mushroom = root.getObjectByName("ES01-head")!;
+  const buttons = ["SB01", "SB02", "SB03"].map((name) =>
+    root.getObjectByName(name + "-lens")!,
+  );
+  const base = buttons.map((b) => b.position.z);
+  let lastTime = 0;
+  function approach(v: number, target: number, step: number) {
+    return v + Math.min(step, Math.max(-step, target - v));
+  }
   const leds = [eye(root, 0), eye(root, 1), eye(root, 2)];
   const lens = new T.BoxGeometry(0.007, 0.0022, 0.009);
   function indicator(name: string, x: number, y: number, z: number) {
@@ -353,14 +362,44 @@ export function motion(root: T.Group, m: Palette) {
     drums[0].rotation.z = (-2 * t) / d.returnDiameter;
     rotor.rotation.z = output.rotation.z * d.ratio;
     for (const g of idlers) g.rotation.z = (2 * t) / d.idlerDiameter;
-    indicators[1].emissiveIntensity = s.inputs.Drive_Running ? 0.78 : 0;
+    const i = s.inputs,
+      power = i.QS01_Power;
+    const dt = sim.panelMoving ? Math.max(0, s.time - lastTime) : 1;
+    lastTime = s.time;
+    selector.rotation.z = approach(
+      selector.rotation.z,
+      i.SA01_Auto ? -Math.PI / 4 : Math.PI / 4,
+      dt * 12,
+    );
+    isolator.rotation.z = approach(
+      isolator.rotation.z,
+      power ? 0 : halfPi,
+      dt * 10,
+    );
+    mushroom.position.z = approach(
+      mushroom.position.z,
+      i.ES01_Latched ? 0.007 : 0.013,
+      dt * 0.07,
+    );
+    for (let j = 0; j < 3; j++) {
+      const down =
+        j === 0 ? i.SB01_Start : j === 1 ? i.SB02_Stop : i.SB03_Reset;
+      buttons[j].position.z = approach(
+        buttons[j].position.z,
+        base[j] - (down ? 0.0026 : 0),
+        dt * 0.05,
+      );
+    }
+    indicators[0].emissiveIntensity = power ? 0.48 : 0;
+    indicators[1].emissiveIntensity =
+      power && s.outputs.StackLight_Green ? 0.78 : 0;
     indicators[2].emissiveIntensity =
-      s.mechanical.fault || s.outputs.StackLight_Red ? 0.82 : 0;
-    lamps[0].emissiveIntensity = s.outputs.StackLight_Green ? 0.72 : 0;
-    lamps[1].emissiveIntensity = s.outputs.StackLight_Amber ? 0.75 : 0;
-    lamps[2].emissiveIntensity = s.outputs.StackLight_Red ? 0.7 : 0;
+      power && (s.mechanical.fault || s.outputs.StackLight_Red) ? 0.82 : 0;
+    lamps[0].emissiveIntensity = power && s.outputs.StackLight_Green ? 0.72 : 0;
+    lamps[1].emissiveIntensity = power && s.outputs.StackLight_Amber ? 0.75 : 0;
+    lamps[2].emissiveIntensity = power && s.outputs.StackLight_Red ? 0.7 : 0;
     for (let i = 0; i < leds.length; i++)
-      leds[i].emissiveIntensity = s.sensors[i].detected ? 1.4 : 0;
+      leds[i].emissiveIntensity = power && s.sensors[i].detected ? 1.4 : 0;
     debug.visible = showBeams;
     if (
       show &&
@@ -373,11 +412,14 @@ export function motion(root: T.Group, m: Palette) {
     coupling.rotation.z = drums[0].rotation.z;
     const station = sim.station;
     slide.position.z = extended ? d.cy.extended : station.face;
-    home.emissiveIntensity = !extended && s.inputs.CY01_Retracted ? 1.5 : 0;
-    end.emissiveIntensity = extended || s.inputs.CY01_Extended ? 1.5 : 0;
-    confirm.emissiveIntensity = s.inputs.PE04_RejectConfirmed ? 1.5 : 0;
-    full.emissiveIntensity = s.inputs.PE05_BinFull ? 1.5 : 0;
-    valve.emissiveIntensity = s.outputs.SV01_Extend ? 1.5 : 0;
+    home.emissiveIntensity =
+      power && !extended && s.inputs.CY01_Retracted ? 1.5 : 0;
+    end.emissiveIntensity =
+      power && (extended || s.inputs.CY01_Extended) ? 1.5 : 0;
+    confirm.emissiveIntensity =
+      power && s.inputs.PE04_RejectConfirmed ? 1.5 : 0;
+    full.emissiveIntensity = power && s.inputs.PE05_BinFull ? 1.5 : 0;
+    valve.emissiveIntensity = power && s.outputs.SV01_Extend ? 1.5 : 0;
     pool.begin(sim.production);
     // A static artwork sample or an empty stroke envelope only affects rendering.
     let count = 0;

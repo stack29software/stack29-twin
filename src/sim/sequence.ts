@@ -29,6 +29,42 @@ export class RejectSequence implements Controller {
   private readonly tracker: ProductTracker;
   private readonly limits: Layout["rejectTimeouts"];
   private run = true;
+  private readonly clearDistance: number;
+  private drainAt: number | null = null;
+  cleared = false;
+  get draining() {
+    return this.drainAt !== null;
+  }
+  private jogUntil = 0;
+  private manualValve = false;
+  private manualSince = 0;
+  private buttons = 0;
+  get jogActive() {
+    return this.jogUntil > this.tracker.now;
+  }
+  get valveManual() {
+    return this.manualValve;
+  }
+  invalidateClear() {
+    this.cleared = false;
+    if (this.draining) this.drainAt = this.tracker.travel;
+  }
+  canChangeMode(i: Image) {
+    return (
+      !this.run &&
+      !this.fault &&
+      !this.rejecting &&
+      !this.draining &&
+      !this.manualValve &&
+      !this.jogActive &&
+      !i.Drive_Running &&
+      i.CY01_Retracted &&
+      !i.Inspection_Busy &&
+      !i.Bin_ServiceActive &&
+      i.QS01_Power &&
+      !i.ES01_Latched
+    );
+  }
   private entered = 0;
   private started: number | null = null;
   private previousBeam = false;
@@ -40,7 +76,12 @@ export class RejectSequence implements Controller {
   fault: string | null = null;
   acknowledged = false;
   stopError: number | null = null;
-  constructor(tracker: ProductTracker, limits: Layout["rejectTimeouts"]) {
+  constructor(
+    tracker: ProductTracker,
+    limits: Layout["rejectTimeouts"],
+    clearDistance: number,
+  ) {
+    this.clearDistance = clearDistance;
     this.tracker = tracker;
     this.limits = limits;
   }
@@ -63,10 +104,14 @@ export class RejectSequence implements Controller {
   }
   private trip(reason: string) {
     this.fault ??= reason;
+    this.jogUntil = 0;
+    this.manualValve = false;
     this.run = false;
     this.set("Faulted");
   }
   private check(i: Image) {
+    if (!i.QS01_Power) return "Control supply isolated";
+    if (i.ES01_Latched) return "Emergency stop latched";
     if (!i.GS01_GuardClosed) return "Guard open";
     if (!i.PS01_PressureAvailable) return "Pressure unavailable";
     if (i.PE05_BinFull && !(this.confirmed && this.rejecting))
@@ -81,11 +126,19 @@ export class RejectSequence implements Controller {
         return "Rejection position outside tolerance";
       return "Tracking discrepancy";
     }
-    if ((!i.CY01_Retracted || i.CY01_Extended) && !this.rejecting)
+    if (
+      (!i.CY01_Retracted || i.CY01_Extended) &&
+      !this.rejecting &&
+      (i.SA01_Auto || this.fault)
+    )
       return "Cylinder home unconfirmed";
     return null;
   }
-  private advance(i: Image, r: Readonly<OperatorRequests>) {
+  private advance(
+    i: Image,
+    command: OperatorRequests["command"],
+    o: ControllerOutputs,
+  ) {
     const tr = this.tracker;
     const stopped =
       !i.Drive_Running &&
@@ -98,10 +151,10 @@ export class RejectSequence implements Controller {
     if (this.started !== null && !i.CY01_Retracted) this.leftHome = true;
     const issue = this.check(i);
     if (this.fault) {
-      if (r.command === "acknowledgeFault") this.acknowledged = true;
+      if (command === "acknowledgeFault") this.acknowledged = true;
       // Ambiguous material or lost tracking requires a complete line reset.
       if (
-        r.command === "resetFault" &&
+        command === "resetFault" &&
         this.acknowledged &&
         !issue &&
         stopped &&
@@ -123,10 +176,70 @@ export class RejectSequence implements Controller {
       return;
     }
     if (issue) return this.trip(issue);
-    if (r.command === "start") this.run = true;
+    if (!i.SA01_Auto) {
+      this.run = false;
+      const ready =
+        stopped && !i.Bin_ServiceActive && i.Drive_Ready && !i.Inspection_Busy;
+      if (edge) return this.trip("Unexpected reject confirmation");
+      if (
+        command === "stop" ||
+        command === "reset" ||
+        !i.Drive_Ready ||
+        i.Bin_ServiceActive
+      ) {
+        this.jogUntil = 0;
+        if (this.manualValve) {
+          this.manualValve = false;
+          this.manualSince = tr.now;
+        }
+      } else if (ready) {
+        if (command === "retract" && this.manualValve) {
+          this.manualValve = false;
+          this.manualSince = tr.now;
+        } else if (i.CY01_Retracted && !this.manualValve && !this.jogActive) {
+          if (command === "extend" && this.cleared) {
+            this.manualValve = true;
+            this.manualSince = tr.now;
+          }
+          if (command === "feed") o.Feed_Once = true;
+          if (command === "inspect") o.CAM01_Inspect = true;
+          if (command === "jog" && !this.target) this.jogUntil = tr.now + 0.6;
+        }
+      }
+      if (
+        this.manualValve &&
+        !i.CY01_Extended &&
+        tr.now - this.manualSince > this.limits.extension
+      )
+        return this.trip("Cylinder extension timeout");
+      if (
+        !this.manualValve &&
+        !i.CY01_Retracted &&
+        tr.now - this.manualSince > this.limits.home
+      )
+        return this.trip("Cylinder retraction timeout");
+      return;
+    }
+    if (command === "drain" && !this.draining && !this.rejecting)
+      this.drainAt = tr.travel;
     if (
-      r.command === "stop" ||
-      r.command === "reset" ||
+      this.drainAt !== null &&
+      tr.travel - this.drainAt >= this.clearDistance &&
+      !tr.active.length &&
+      !i.Inspection_Busy &&
+      !this.rejecting
+    ) {
+      this.run = false;
+      if (stopped) {
+        this.cleared = true;
+        this.drainAt = null;
+      }
+      return;
+    }
+    if (command === "start") this.run = true;
+    if (
+      command === "stop" ||
+      command === "reset" ||
       !i.Drive_Ready ||
       i.Bin_ServiceActive
     )
@@ -213,13 +326,32 @@ export class RejectSequence implements Controller {
     }
   }
   scan(i: Image, r: Readonly<OperatorRequests>, o: ControllerOutputs) {
-    this.advance(i, r);
+    // Edge detection keeps a held pushbutton from retriggering after reset.
+    const held =
+      Number(i.SB01_Start) + 2 * Number(i.SB02_Stop) + 4 * Number(i.SB03_Reset);
+    const rising = held & ~this.buttons;
+    this.buttons = held;
+    const command =
+      i.SB02_Stop || r.command === "stop"
+        ? "stop"
+        : rising & 4
+          ? "resetFault"
+          : rising & 1
+            ? "start"
+            : r.command;
+    o.Feed_Once = o.CAM01_Inspect = false;
+    this.advance(i, command, o);
+    o.Feed_Enable = i.SA01_Auto && this.run && !this.draining && !this.fault;
+    if (o.Feed_Enable || o.Feed_Once) this.cleared = false;
     const hold = this.rejecting || !!this.fault;
-    this.drive.command = this.run && !hold ? "start" : "stop";
-    this.drive.speed = r.speed;
+    this.drive.command =
+      (this.run || this.jogActive) && !hold ? "start" : "stop";
+    this.drive.speed = this.jogActive ? Math.min(0.12, r.speed) : r.speed;
     const mode = localController.scan(i, this.drive, o);
     o.SV01_Extend =
-      this.state === "Extending" || this.state === "AwaitingRejectConfirmation";
+      this.manualValve ||
+      this.state === "Extending" ||
+      this.state === "AwaitingRejectConfirmation";
     if (hold) {
       o.StackLight_Red = !!this.fault;
       o.StackLight_Amber = !this.fault;
@@ -227,6 +359,16 @@ export class RejectSequence implements Controller {
     } else if (!this.target || !this.run) {
       if (this.state !== "ResumingProduction" || i.Drive_Running || !this.run)
         this.set(mode);
+    }
+    if (!i.Drive_Ready) {
+      o.StackLight_Green = o.StackLight_Amber = false;
+      o.StackLight_Red = true;
+    }
+    if (!i.QS01_Power)
+      o.StackLight_Green = o.StackLight_Amber = o.StackLight_Red = false;
+    else if (!i.SA01_Auto && !hold && i.Drive_Ready) {
+      o.StackLight_Green = false;
+      o.StackLight_Amber = true;
     }
     return this.fault ? "Faulted" : mode;
   }

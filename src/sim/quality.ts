@@ -104,6 +104,16 @@ export class Production {
     for (const defect of defects)
       this.prints.set(defect, appearance(d, this.recipe, defect));
   }
+  changeVariant(d: Layout, variant: Variant) {
+    const next = new Production(d, variant);
+    next.seed = this.seed;
+    next.random = this.random;
+    next.probability = this.probability;
+    next.next = this.next;
+    next.consecutive = this.consecutive;
+    Object.assign(next.weights, this.weights);
+    return next;
+  }
   reset(seed: number) {
     this.seed = seed >>> 0;
     this.next = null;

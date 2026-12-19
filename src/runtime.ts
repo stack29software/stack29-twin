@@ -6,6 +6,7 @@ import { dimensions, layout, machine, type Variant } from "./config";
 
 export const views = [
   "Overview",
+  "Control cabinet",
   "Vision station",
   "Inspection camera",
   "Pneumatic pusher",
@@ -27,16 +28,36 @@ export class Runtime {
     stop: false,
   };
   beams = false;
-  preview: HTMLCanvasElement | null = null;
+  readonly preview = document.createElement("canvas");
+  private debugCanvas: HTMLCanvasElement | null = null;
+  onUpdate?: () => void;
+  subscribe = (update: () => void) => {
+    this.onUpdate = update;
+    return () => {
+      this.onUpdate = undefined;
+    };
+  };
+  drawInspection = (target: HTMLCanvasElement, id: number, at: number) => {
+    if (this.captured?.id !== id || this.captured.acquiredAt !== at)
+      return false;
+    target.getContext("2d")?.drawImage(this.preview, 0, 0);
+    return true;
+  };
+  finishCapture(request: InspectionRequest) {
+    this.captured = request;
+    this.debugCanvas?.getContext("2d")?.drawImage(this.preview, 0, 0);
+    this.onUpdate?.();
+  }
   capture?: InspectionRequest;
   captureTravel = 0;
   captured?: InspectionRequest;
   setPreview = (canvas: HTMLCanvasElement | null) => {
-    this.preview = canvas;
-    this.clearImage();
+    this.debugCanvas = canvas;
+    if (this.captured) canvas?.getContext("2d")?.drawImage(this.preview, 0, 0);
   };
   clearImage() {
     this.capture = this.captured = undefined;
+    this.debugCanvas?.getContext("2d")?.clearRect(0, 0, 640, 480);
     this.preview
       ?.getContext("2d")
       ?.clearRect(0, 0, this.preview.width, this.preview.height);
@@ -70,8 +91,10 @@ export class Runtime {
       stress ? layout({ ...dimensions, feedSeconds: 0.1 }) : machine,
     );
     this.operator = localOperator(this.sim);
+    this.preview.width = 640;
+    this.preview.height = 480;
     this.sim.inspection.onAcquire = (request) => {
-      if (this.preview) {
+      if (this.sim.state.inputs.QS01_Power) {
         this.capture = request;
         this.captureTravel = this.sim.state.mechanical.travel;
       }
@@ -109,13 +132,24 @@ export class Runtime {
       const green = o.StackLight_Green,
         amber = o.StackLight_Amber,
         running = sim.state.inputs.Drive_Running;
+      const introduced = sim.state.introduced,
+        completed = sim.history.vision.completed,
+        alarm = sim.sequence.fault,
+        button = sim.panelMoving;
       const n = sim.advance((t - this.last) / 1000);
       this.last = t;
+      if (
+        sim.history.vision.completed !== completed ||
+        alarm !== sim.sequence.fault
+      )
+        this.onUpdate?.();
       if (n) {
         this.scans += n;
         this.cost += performance.now() - t;
       }
       if (
+        (n && button) ||
+        introduced !== sim.state.introduced ||
         this.capture ||
         revision !== sim.station.revision ||
         red !== o.StackLight_Red ||

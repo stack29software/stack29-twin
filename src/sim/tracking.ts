@@ -101,7 +101,7 @@ export class ProductTracker {
   readonly issues: { time: number; id: number | null; reason: string }[] = [];
   readonly counts = counts();
   readonly geometry: Geometry;
-  readonly recipe: string;
+  recipe: string;
   speed = 0;
   braking = 0;
   travel = 0;
@@ -112,6 +112,9 @@ export class ProductTracker {
   }
   private serial = 1000;
   private requests = 0;
+  nextRequest() {
+    return ++this.requests;
+  }
   private occupiedAtBoot: boolean;
   private prevIn: boolean;
   private prevTrigger: boolean;
@@ -284,7 +287,7 @@ export class ProductTracker {
         this.issue("Missed camera window", t);
         continue;
       }
-      t.requestId = ++this.requests;
+      t.requestId = this.nextRequest();
       t.acquisitionCount = raw;
       t.inspection = "Pending";
       this.counts.inspected++;
@@ -379,7 +382,8 @@ export class ProductTracker {
           this.issue("Decision deadline missed", t);
         }
       }
-    if (i.Inspection_ResultAvailable) this.result(i);
+    if (i.Inspection_ResultAvailable && i.Inspection_CorrelationId !== 0)
+      this.result(i);
     if (this.invalid) return;
     for (const t of this.active) {
       if (t.rejectRequired && !t.stopDue && t.predictedError >= 0) {

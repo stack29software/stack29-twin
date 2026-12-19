@@ -86,6 +86,7 @@ test("only signals and operator requests cross the controller boundary", () => {
     "ENC01_Direction",
     "ENC01_Speed",
     "ENC01_Valid",
+    "ES01_Latched",
     "GS01_GuardClosed",
     "Inspection_Busy",
     "Inspection_CorrelationId",
@@ -108,6 +109,11 @@ test("only signals and operator requests cross the controller boundary", () => {
     "PE04_RejectConfirmed",
     "PE05_BinFull",
     "PS01_PressureAvailable",
+    "QS01_Power",
+    "SA01_Auto",
+    "SB01_Start",
+    "SB02_Stop",
+    "SB03_Reset",
   ]);
   assert.deepEqual(Object.keys(request).sort(), ["command", "speed"]);
   assert.ok(sim.state.mechanical.speed < machine.speed);

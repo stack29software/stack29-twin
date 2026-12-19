@@ -1,3 +1,4 @@
+import { schedule } from "../src/sim/schedule.ts";
 import { browser, open, shot, drag } from "./browser.mjs";
 import assert from "node:assert/strict";
 
@@ -39,7 +40,7 @@ try {
   await button("Reset production counters").click();
   await button("Confirm reset").click();
   await button("I/O").click();
-  assert.equal(await panel.locator(".ioRow").count(), 15);
+  assert.equal(await panel.locator(".ioRow").count(), schedule.length);
   await button("Alarms").click();
   assert.match(await panel.innerText(), /No active alarms/);
   assert.equal((await read()).setpoint.acceptedHz, 12);

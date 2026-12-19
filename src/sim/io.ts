@@ -1,11 +1,26 @@
 import type { Defect } from "./quality.ts";
 import type { InspectionStatus } from "./inspection.ts";
+export type CabinetDevice = "SA01" | "SB01" | "SB02" | "SB03" | "ES01" | "QS01";
+export type ManualAction = "jog" | "feed" | "inspect" | "extend" | "retract";
 export interface OperatorRequests {
   command:
-    "start" | "stop" | "reset" | "acknowledgeFault" | "resetFault" | null;
+    | "start"
+    | "stop"
+    | "reset"
+    | "acknowledgeFault"
+    | "resetFault"
+    | ManualAction
+    | "drain"
+    | null;
   speed: number;
 }
 export interface ControllerInputs {
+  QS01_Power: boolean;
+  ES01_Latched: boolean;
+  SA01_Auto: boolean;
+  SB01_Start: boolean;
+  SB02_Stop: boolean;
+  SB03_Reset: boolean;
   PE01_Detected: boolean;
   PE02_Detected: boolean;
   PE03_Detected: boolean;
@@ -41,6 +56,9 @@ export interface ControllerInputs {
   Drive_ActualSpeed: number;
 }
 export interface ControllerOutputs {
+  Feed_Enable: boolean;
+  Feed_Once: boolean;
+  CAM01_Inspect: boolean;
   SV01_Extend: boolean;
   Drive_Enable: boolean;
   Drive_SpeedReference: number;
