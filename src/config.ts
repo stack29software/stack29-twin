@@ -68,6 +68,20 @@ export interface Dimensions {
   cameraHeight: number;
   verticalFov: number;
   cylinderSeconds: [number, number];
+  cylinderStroke?: number;
+  valveDelay: number;
+  endTolerance: number;
+  gravity: number;
+  chuteFriction: number;
+  binCapacity: number;
+  binServiceSeconds: number;
+  pressureAvailable: boolean;
+  rejectTimeouts: {
+    stop: number;
+    extension: number;
+    confirmation: number;
+    home: number;
+  };
   maxProducts: number;
   sensorFractions: [number, number];
   beamHeight: number;
@@ -140,7 +154,15 @@ export const dimensions: Dimensions = {
   decisionReserve: 0.02,
   cameraHeight: 0.325,
   verticalFov: 33,
-  cylinderSeconds: [0.55, 0.45],
+  cylinderSeconds: [0.35, 0.3],
+  valveDelay: 0.04,
+  endTolerance: 0.001,
+  gravity: 9.81,
+  chuteFriction: 0.24,
+  binCapacity: 18,
+  binServiceSeconds: 3,
+  pressureAvailable: true,
+  rejectTimeouts: { stop: 3, extension: 0.85, confirmation: 1, home: 0.8 },
   beamHeight: 0.03,
   beamRadius: 0.003,
   beltThickness: 0.004,
@@ -167,6 +189,20 @@ export function layout(d: Dimensions) {
     !(d.defectRate >= 0 && d.defectRate <= 1)
   )
     throw Error("Invalid scenario seed, timing or probability");
+  if (
+    ![
+      ...d.cylinderSeconds,
+      ...Object.values(d.rejectTimeouts),
+      d.gravity,
+      d.endTolerance,
+    ].every((x) => Number.isFinite(x) && x > 0) ||
+    ![d.valveDelay, d.binServiceSeconds, d.chuteFriction].every(
+      (x) => Number.isFinite(x) && x >= 0,
+    ) ||
+    !Number.isSafeInteger(d.binCapacity) ||
+    d.binCapacity < 1
+  )
+    throw Error("Invalid rejection configuration");
   const { length, beltWidth, surface, beltThickness, rail } = d;
   const drumRadius = d.driveDiameter / 2,
     radius = drumRadius + beltThickness;
@@ -216,9 +252,18 @@ export function layout(d: Dimensions) {
   };
   const binZ = chute.lip + chute.run + 0.078;
   const home = -guide - 0.014,
-    extended = chute.lip + 0.025;
+    extended =
+      d.cylinderStroke === undefined
+        ? chute.lip + 0.025
+        : home + d.cylinderStroke;
   const bodyZ = -side - 0.068,
     stroke = extended - home;
+  if (
+    !Number.isFinite(stroke) ||
+    stroke <= 2 * d.endTolerance ||
+    extended > chute.lip + 0.025 + 1e-9
+  )
+    throw Error("Invalid CY-01 stroke");
   const cy = {
     post: 0.202,
     home,
@@ -310,6 +355,14 @@ export function layout(d: Dimensions) {
     sensors[1] - 0.18,
   ].map((x) => ({ center: [x, surface + height / 2, 0], size: d.pack }));
   const slopeAngle = Math.atan2(chute.drop, chute.run);
+  const bin = {
+    floor: 0.048,
+    depth: 0.46,
+    rows: 3,
+    layers: 6,
+    rowPitch: 0.132,
+    visible: Math.min(18, d.binCapacity),
+  };
   const chuteSensorZ =
     chute.lip + chute.run * 0.6 + 0.026 * Math.sin(slopeAngle);
   const paths = [
@@ -391,6 +444,9 @@ export function layout(d: Dimensions) {
     chute,
     cy,
     binZ,
+    bin,
+    slopeAngle,
+    packInstances: d.maxProducts + 1 + bin.visible,
     paths,
     encoder,
     tracking,

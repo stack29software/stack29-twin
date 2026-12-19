@@ -23,12 +23,16 @@ test("a JSON scenario replays the same scans headless, frame by frame and after 
   assert.equal(sim.runFor(40), 4000);
   const expected = structuredClone(results());
   const [{ physical, controller, inspection, recent }] = expected;
-  assert.equal(physical.introduced, physical.discharged + sim.state.active);
+  assert.equal(
+    physical.introduced,
+    physical.discharged + physical.collected + sim.state.active,
+  );
   assert.equal(
     physical.discharged,
     physical.goodDischarged + physical.defectiveDischarged,
   );
-  assert.ok(controller.missedRejectionOpportunities > 0);
+  assert.equal(controller.missedRejectionOpportunities, 0);
+  assert.ok(controller.rejected > 0);
   assert.equal(inspection.incorrectDecisions, 0);
   assert.equal(recent.length, 64);
   sim.resetCounts();
@@ -51,11 +55,13 @@ test("a replacement drive controller sees only process I/O and preserves the def
         assert.deepEqual(Object.keys(r).sort(), ["command", "speed"]);
         assert.ok(
           Object.keys(i).every((key) =>
-            /^(PE0[123]|ENC01|Inspection|Drive)_/.test(key),
+            /^(PE0[12345]|Bin|CY01|GS01|PS01|ENC01|Inspection|Drive)_/.test(
+              key,
+            ),
           ),
         );
         assert.ok(
-          Object.keys(o).every((key) => /^(Drive|StackLight)_/.test(key)),
+          Object.keys(o).every((key) => /^(Drive|StackLight|SV01)_/.test(key)),
         );
       }
       assert.ok(
@@ -69,7 +75,7 @@ test("a replacement drive controller sees only process I/O and preserves the def
       return localController.scan(i, { ...r, command }, o);
     },
   };
-  const baseline = new Simulation(layout(scenario));
+  const baseline = new Simulation(layout(scenario), localController);
   const sim = new Simulation(
     layout({ ...scenario, inspectionJitterMs: 0 }),
     strategy,

@@ -1,6 +1,7 @@
 import { trackingOverlay, type Overlays } from "./trackingOverlay";
 import * as T from "three";
 import { packages } from "./pack";
+import type { Transfer } from "../sim/rejectStation";
 import type { Appearance } from "../sim/quality";
 import { machine as d } from "../config";
 import type { Simulation } from "../sim/engine";
@@ -265,13 +266,31 @@ function cartonPool(root: T.Group) {
       matrix.makeTranslation(x + w / 2, d.surface + h * 0.8, 0),
     );
   }
-  function finish(count: number) {
+  const pose = new T.Matrix4(),
+    rot = new T.Euler();
+  function diverted(i: number, p: Transfer) {
+    const { product, y, z, tilt, yaw } = p;
+    pose
+      .makeRotationFromEuler(rot.set(tilt, yaw, 0, "YXZ"))
+      .setPosition(product.x, y, z);
+    packs.place(product.appearance, pose);
+    const trim = product.appearance.crushed ? 0.038 : 0;
+    matrix
+      .makeScale(1, 1, 1 - trim / (b - 0.005))
+      .setPosition(-w / 2, h * 0.3, trim / 2);
+    fold.setMatrixAt(i * 2, matrix.premultiply(pose));
+    fold.setMatrixAt(
+      i * 2 + 1,
+      matrix.makeTranslation(w / 2, h * 0.3, 0).premultiply(pose),
+    );
+  }
+  function finish(count: number, onBelt: number) {
     packs.finish();
-    pad.count = count;
+    pad.count = onBelt;
     fold.count = 2 * count;
     for (const mesh of meshes) mesh.instanceMatrix.needsUpdate = true;
   }
-  return { place, finish, begin: packs.begin };
+  return { place, diverted, finish, begin: packs.begin };
 }
 
 export function motion(root: T.Group, m: Palette) {
@@ -298,6 +317,21 @@ export function motion(root: T.Group, m: Palette) {
   // The simulation has no control-power input. The controller remains powered through Stop.
   indicators[0].emissiveIntensity = 0.48;
   const leds = [eye(root, 0), eye(root, 1), eye(root, 2)];
+  const lens = new T.BoxGeometry(0.007, 0.0022, 0.009);
+  function indicator(name: string, x: number, y: number, z: number) {
+    const led = new T.Mesh(
+      lens,
+      new T.MeshStandardMaterial({ color: 0x523615, emissive: 0xffa516 }),
+    );
+    led.position.set(x, y, z);
+    root.getObjectByName(name)!.add(led);
+    return led.material;
+  }
+  const home = indicator("CY-01A", 0, 0.0082, 0),
+    end = indicator("CY-01B", 0, 0.0082, 0);
+  const confirm = indicator("PE-04", 0.024, 0.019, 0),
+    full = indicator("PE-05", 0.024, 0.019, 0);
+  const valve = indicator("SV-01", 0.001, -0.056, 0.067);
   const debug = guides();
   root.add(debug);
   let overlay: ReturnType<typeof trackingOverlay> | undefined;
@@ -320,7 +354,8 @@ export function motion(root: T.Group, m: Palette) {
     rotor.rotation.z = output.rotation.z * d.ratio;
     for (const g of idlers) g.rotation.z = (2 * t) / d.idlerDiameter;
     indicators[1].emissiveIntensity = s.inputs.Drive_Running ? 0.78 : 0;
-    indicators[2].emissiveIntensity = s.mechanical.fault ? 0.82 : 0;
+    indicators[2].emissiveIntensity =
+      s.mechanical.fault || s.outputs.StackLight_Red ? 0.82 : 0;
     lamps[0].emissiveIntensity = s.outputs.StackLight_Green ? 0.72 : 0;
     lamps[1].emissiveIntensity = s.outputs.StackLight_Amber ? 0.75 : 0;
     lamps[2].emissiveIntensity = s.outputs.StackLight_Red ? 0.7 : 0;
@@ -336,7 +371,13 @@ export function motion(root: T.Group, m: Palette) {
       overlay.update(sim.tracking, show);
     } else if (overlay) overlay.group.visible = false;
     coupling.rotation.z = drums[0].rotation.z;
-    slide.position.z = extended ? d.cy.extended : d.cy.home;
+    const station = sim.station;
+    slide.position.z = extended ? d.cy.extended : station.face;
+    home.emissiveIntensity = !extended && s.inputs.CY01_Retracted ? 1.5 : 0;
+    end.emissiveIntensity = extended || s.inputs.CY01_Extended ? 1.5 : 0;
+    confirm.emissiveIntensity = s.inputs.PE04_RejectConfirmed ? 1.5 : 0;
+    full.emissiveIntensity = s.inputs.PE05_BinFull ? 1.5 : 0;
+    valve.emissiveIntensity = s.outputs.SV01_Extend ? 1.5 : 0;
     pool.begin(sim.production);
     // A static artwork sample or an empty stroke envelope only affects rendering.
     let count = 0;
@@ -355,7 +396,13 @@ export function motion(root: T.Group, m: Palette) {
         wire.scale.set(...d.pack);
       }
     }
-    pool.finish(count);
+    const beltCount = count;
+    if (!sample) {
+      if (station.transfer && !extended)
+        pool.diverted(count++, station.transfer);
+      for (const pack of station.visible) pool.diverted(count++, pack);
+    }
+    pool.finish(count, beltCount);
   }
   return { update, debug };
 }

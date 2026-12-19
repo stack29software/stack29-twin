@@ -672,7 +672,8 @@ export function OperatorPanel({
               disabled={
                 s.drive.fault ||
                 !s.drive.ready ||
-                s.outputs.Drive_Enable ||
+                s.mode === "Faulted" ||
+                s.productionEnabled ||
                 s.pending === "start"
               }
             >
@@ -682,7 +683,7 @@ export function OperatorPanel({
             <button
               className="stop"
               onClick={() => send({ type: "stop" })}
-              disabled={!s.outputs.Drive_Enable && s.pending !== "start"}
+              disabled={!s.productionEnabled && s.pending !== "start"}
             >
               <i />
               Stop

@@ -49,7 +49,7 @@ test("drive ramps once, stops, holds and restarts at a changed request", () => {
   assert.equal(sim.requests.speed, d.speed);
 });
 test("RPM, circumference and rotation track the same accumulated travel", () => {
-  const d = config({ returnDiameter: 0.128 });
+  const d = config({ returnDiameter: 0.128, defectRate: 0 });
   const sim = new Simulation(d);
   advance(sim, 13.5);
   const m = sim.state.mechanical;
@@ -75,6 +75,9 @@ test("only signals and operator requests cross the controller boundary", () => {
   });
   sim.advance(0.01);
   assert.deepEqual(Object.keys(input).sort(), [
+    "Bin_ServiceActive",
+    "CY01_Extended",
+    "CY01_Retracted",
     "Drive_ActualSpeed",
     "Drive_Ready",
     "Drive_Running",
@@ -83,6 +86,7 @@ test("only signals and operator requests cross the controller boundary", () => {
     "ENC01_Direction",
     "ENC01_Speed",
     "ENC01_Valid",
+    "GS01_GuardClosed",
     "Inspection_Busy",
     "Inspection_CorrelationId",
     "Inspection_Defect",
@@ -101,6 +105,9 @@ test("only signals and operator requests cross the controller boundary", () => {
     "PE02_Latch",
     "PE03_Detected",
     "PE03_Latch",
+    "PE04_RejectConfirmed",
+    "PE05_BinFull",
+    "PS01_PressureAvailable",
   ]);
   assert.deepEqual(Object.keys(request).sort(), ["command", "speed"]);
   assert.ok(sim.state.mechanical.speed < machine.speed);
@@ -242,7 +249,7 @@ test("pause, step, visibility, scaling and bounded catch-up", () => {
   near(sim.state.time, 2.27);
 });
 test("accelerated 5000-carton run conserves identity, spacing, detections and distance", () => {
-  const sim = new Simulation(),
+  const sim = new Simulation(config({ defectRate: 0 })),
     s = sim.state;
   let serial = s.active,
     discharged = 0;

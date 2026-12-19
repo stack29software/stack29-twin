@@ -50,6 +50,7 @@ export interface ControllerStatus {
   trend: TrendPoint[];
   accel: number;
   decel: number;
+  productionEnabled: boolean;
   paused: boolean;
   pending: string | null;
 }
@@ -207,6 +208,9 @@ export function localOperator(sim: Simulation): OperatorPort {
         },
         accel: d.accelerationSeconds,
         decel: d.decelerationSeconds,
+        productionEnabled: sim.sequence.rejecting
+          ? sim.sequence.enabled
+          : outputs.Drive_Enable,
         paused: sim.status !== "Running",
         production: { ...sim.history.production },
         alarms: sim.history.alarms.events.map((e) => ({ ...e })),

@@ -92,6 +92,7 @@ export class Production {
   random = true;
   probability: number;
   next: Condition | null = null;
+  consecutive = 0;
   // Relative weights, independent of the overall probability.
   readonly weights = defects.map(() => 1);
   constructor(d: Layout, variant = d.sku) {
@@ -106,6 +107,7 @@ export class Production {
   reset(seed: number) {
     this.seed = seed >>> 0;
     this.next = null;
+    this.consecutive = 0;
   }
   private draw() {
     this.seed = (Math.imul(this.seed, 1664525) + 1013904223) >>> 0;
@@ -113,7 +115,11 @@ export class Production {
   }
   take() {
     const forced = this.next;
-    this.next = null;
+    if (this.consecutive > 1) this.consecutive--;
+    else {
+      this.consecutive = 0;
+      this.next = null;
+    }
     // Always consume this product's two draws, even on manual overrides.
     const chance = this.draw(),
       kind = this.draw();

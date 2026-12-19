@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { dimensions, layout, machine as d } from "../src/config.ts";
 import { Encoder, countDelta, wrapCount } from "../src/sim/encoder.ts";
+import { localController } from "../src/sim/io.ts";
 import { Simulation } from "../src/sim/engine.ts";
 import { ProductTracker } from "../src/sim/tracking.ts";
 import { TrackingComparison } from "../src/sim/comparison.ts";
@@ -67,8 +68,11 @@ test("infeed registration, independent comparison and count tracking across ramp
   assert.equal(sim.tracking.history.length, 0);
 });
 
-test("failed pack reaches a calculated stop threshold, then exits unrejected", () => {
-  const sim = new Simulation(layout({ ...dimensions, defectRate: 1 }));
+test("drive-only controller fixture: failed pack reaches a calculated stop threshold, then exits unrejected", () => {
+  const sim = new Simulation(
+    layout({ ...dimensions, defectRate: 1 }),
+    localController,
+  );
   sim.automatic = false;
   steps(sim, 400);
   const tr = sim.tracking,
@@ -110,9 +114,11 @@ test("a pass after the dynamic deadline cannot authorise acceptance", () => {
   steps(sim, 650);
   const tr = sim.tracking;
   assert.equal(sim.inspection.counts.Pass, 1);
-  assert.ok(tr.history[0].decisionMissed);
+  assert.ok(tr.active[0].decisionMissed);
+  assert.equal(sim.sequence.fault, "Late inspection result");
+  assert.equal(sim.measurements.snapshot().inspection.lateResults, 1);
   assert.equal(tr.counts.accepted, 0);
-  assert.equal(tr.counts.unresolved, 1);
+  assert.equal(sim.state.mechanical.running, false);
   assert.ok(tr.issues.some((v) => v.reason === "Decision deadline missed"));
 });
 

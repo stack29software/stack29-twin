@@ -13,7 +13,7 @@ Directions in `src/sim/io.ts` use controller perspective. The controller samples
 | Out | VFD-01 | Drive_SpeedReference | Number, 0–0.539045 m/s | Belt command, zero when disabled |
 | Out | CP-01 | StackLight_Green | Boolean | Running at target |
 | Out | CP-01 | StackLight_Amber | Boolean | Starting, changing speed or stopping |
-| Out | CP-01 | StackLight_Red | Boolean | Reserved, currently off |
+| Out | CP-01 | StackLight_Red | Boolean | Latched sequencing fault |
 
 ## Operator channel
 
@@ -36,4 +36,14 @@ ENC01_Count is an unsigned 32-bit counter. ENC01_Delta is the signed change over
 
 PE03_Detected uses the same swept detection and latch as PE01_Detected. Inspection_Trigger and Inspection_TriggerId identify a one-scan acquisition pulse and controller-issued request number at CAM-01. Inspection_Busy indicates outstanding requests. Inspection_ResultAvailable publishes one completion per scan with Inspection_ResultId (request number), Inspection_CorrelationId (controller tracking ID), Inspection_ResultTime (simulation seconds), Inspection_Defect (reported finding), Inspection_Status and exactly one of Inspection_Passed, Inspection_Failed or Inspection_Error. No read, Timeout and Error set the error flag. With no completion the status is Pending while busy and null otherwise. The controller receives no appearance or position data.
 
-PE-04 (chute confirmation) and PE-05 (bin full) have physical mounts and debug paths only. LT-01, CY-01, CY-01A/B, SV-01, PS-01 and GS-01 add no signals to the current PLC-01 process image. All live packs still pass PE-02.
+## Rejection signals
+
+| Direction | Boolean signal | Meaning |
+| --- | --- | --- |
+| In | CY01_Retracted / CY01_Extended | Physical slide within the configured end tolerance |
+| In | PS01_PressureAvailable / GS01_GuardClosed | Illustrative air and guard inputs only |
+| In | PE04_RejectConfirmed | Physical pack crossing the chute beam, rising edge confirms the current track |
+| In | PE05_BinFull / Bin_ServiceActive | Logical capacity reached / bin removal in progress |
+| Out | SV01_Extend | Monostable 5/2 valve, energise to extend and de-energise to return. Loss of pressure freezes motion. |
+
+These simulation interlocks have no validated safety function. Operator requests `acknowledgeFault` and `resetFault` are distinct from Start. A missed decision deadline, missing result or tracking error stops the drive and inhibits restart until a complete simulation reset.

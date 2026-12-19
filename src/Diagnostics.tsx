@@ -46,6 +46,11 @@ export function Diagnostics({
     d = sim.config,
     i = s.inputs,
     o = s.outputs;
+  const { sequence: seq, station } = sim,
+    target = seq.target;
+  const { physical, timeUse, rejection } = sim.measurements.snapshot();
+  const mm = (m?: number) =>
+    m === undefined ? "—" : (m * 1000).toFixed(1) + " mm";
   const yes = (b: boolean) => (b ? "Yes" : "No");
   function run(action: () => unknown) {
     action();
@@ -76,7 +81,7 @@ export function Diagnostics({
         <label>
           CY-01
           <select
-            value={runtime.extended ? "Extended" : "Retracted"}
+            value={runtime.extended ? "Extended" : "Live"}
             onChange={(e) =>
               run(() => {
                 runtime.extended = e.target.value === "Extended";
@@ -84,13 +89,121 @@ export function Diagnostics({
               })
             }
           >
-            <option>Retracted</option>
+            <option>Live</option>
             <option>Extended</option>
           </select>
         </label>
         {(runtime.extended || runtime.sample) && (
           <small>Static preview · Resume to restore live products</small>
         )}
+      </section>
+      <section>
+        <h2>
+          Rejection <span>{seq.state}</span>
+        </h2>
+        <Row label="Target / centre">
+          {target ? "TR-" + target.id + " · " + mm(target.centre) : "—"}
+        </Row>
+        <Row label="Remaining / braking">
+          {mm(target?.remaining)} / {mm(sim.tracking.braking)}
+        </Row>
+        <Row label="Stop error">{mm(seq.stopError ?? undefined)}</Row>
+        <Row label="CY-01 / valve">
+          {(station.fraction * 100).toFixed(1)}% ·{" "}
+          {o.SV01_Extend ? "Extend" : "Return"}
+        </Row>
+        <Row label="Home / extended">
+          {yes(i.CY01_Retracted)} / {yes(i.CY01_Extended)}
+        </Row>
+        <Row label="PE-04 / pressure">
+          {yes(i.PE04_RejectConfirmed)} / {yes(i.PS01_PressureAvailable)}
+        </Row>
+        <Row label="Reject bin">
+          {station.binCount} / {d.binCapacity}
+          {station.servicing ? " · Emptying" : station.full ? " · Full" : ""}
+        </Row>
+        <Row label="Cycle / stopped">
+          {seq.duration.toFixed(2)} s / {timeUse.rejectionStopped.toFixed(2)} s
+        </Row>
+        <Row label="Confirmed / false / escaped">
+          {rejection.confirmedCycles} / {physical.falseRejections} /{" "}
+          {physical.defectiveDischarged}
+        </Row>
+        <Row label="Fault">
+          <b className={seq.fault ? "occupied" : ""}>{seq.fault ?? "None"}</b>
+        </Row>
+        {seq.fault && (
+          <small>
+            {seq.acknowledged
+              ? "Acknowledged. Clear the condition, reset, then Start."
+              : "Acknowledge before resetting."}{" "}
+            Uncertain inventory requires Reset simulation.
+          </small>
+        )}
+        <div className="diagButtons">
+          <button
+            disabled={!!production.next}
+            onClick={() => run(() => generate(defect))}
+          >
+            Next defect
+          </button>
+          <button
+            disabled={!!production.next}
+            onClick={() =>
+              run(() => {
+                production.consecutive = 3;
+                generate(defect);
+              })
+            }
+          >
+            3 consecutive
+          </button>
+          <button
+            disabled={
+              !station.binCount ||
+              station.servicing ||
+              !!station.transfer ||
+              station.fraction > 0
+            }
+            onClick={() => run(() => station.empty())}
+          >
+            Empty bin
+          </button>
+        </div>
+        <details>
+          <summary>Simulated faults</summary>
+          {(
+            [
+              ["pressure", "Air available"],
+              ["guardClosed", "Guard closed"],
+              ["maskConfirmation", "Mask PE-04"],
+              ["stuck", "Freeze cylinder"],
+            ] as const
+          ).map(([key, label]) => (
+            <label key={key}>
+              <input
+                type="checkbox"
+                checked={station[key]}
+                onChange={(e) => run(() => (station[key] = e.target.checked))}
+              />
+              {label}
+            </label>
+          ))}
+        </details>
+        <div className="diagButtons">
+          <button
+            disabled={!seq.fault || seq.acknowledged}
+            onClick={() => run(() => sim.command("acknowledgeFault"))}
+          >
+            Acknowledge
+          </button>
+          <button
+            disabled={!seq.acknowledged}
+            onClick={() => run(() => sim.command("resetFault"))}
+          >
+            Reset fault
+          </button>
+        </div>
       </section>
       <TrackingPanel runtime={runtime} redraw={redraw} />
       <section className="inspection">

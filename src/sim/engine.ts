@@ -1,3 +1,5 @@
+import { RejectStation } from "./rejectStation.ts";
+import { RejectSequence } from "./sequence.ts";
 import { Encoder } from "./encoder.ts";
 import { ProductTracker } from "./tracking.ts";
 import type { TrackingComparison } from "./comparison.ts";
@@ -45,6 +47,13 @@ function initial(
     return s;
   });
   const inputs: ControllerInputs = {
+    CY01_Extended: false,
+    CY01_Retracted: true,
+    PE04_RejectConfirmed: false,
+    PE05_BinFull: false,
+    PS01_PressureAvailable: d.pressureAvailable,
+    GS01_GuardClosed: true,
+    Bin_ServiceActive: false,
     PE01_Detected: sensors[0].detected,
     PE02_Detected: sensors[1].detected,
     PE03_Detected: sensors[2].detected,
@@ -73,6 +82,7 @@ function initial(
     Drive_ActualSpeed: d.speed,
   };
   const outputs = {
+    SV01_Extend: false,
     Drive_Enable: false,
     Drive_SpeedReference: 0,
     StackLight_Green: false,
@@ -95,7 +105,7 @@ function initial(
     products: feeder.products,
     introduced: feeder.introduced,
     discharged: 0,
-    rejected: 0, // No physical diversion in Phase 1E.
+    rejected: 0,
     active: feeder.products.length,
     perMinute: 0,
   };
@@ -112,7 +122,10 @@ export class Simulation {
   acceptedHz: number;
   private clearProduction = false;
   private ack: number | null = null;
-  private controller: Controller;
+  private readonly controller?: Controller;
+  station: RejectStation;
+  sequence: RejectSequence;
+  private rejectBaseline = 0;
   private feeder: Feeder;
   private lensPack?: Product;
   measurements: ProductionMeasurements;
@@ -126,7 +139,7 @@ export class Simulation {
   state: MachineState;
   constructor(
     d: Layout = machine,
-    controller: Controller = localController,
+    controller?: Controller,
     provider?: InspectionProvider,
   ) {
     if (!(
@@ -154,11 +167,16 @@ export class Simulation {
       d.simulationSeed,
       d.inspectionJitterMs,
     );
-    this.state = initial(d, this.feeder, controller);
+    this.state = initial(d, this.feeder, controller ?? localController);
     this.tracking = new ProductTracker(
       d.tracking,
       this.production.recipe.id,
       this.state.inputs,
+    );
+    this.station = new RejectStation(this.config, this.measurements);
+    this.sequence = new RejectSequence(
+      this.tracking,
+      this.config.rejectTimeouts,
     );
     this.history = new ProcessHistory(this.state.inputs);
     this.history.scan(this.state.inputs, this.state.mechanical, 0, 0);
@@ -194,7 +212,9 @@ export class Simulation {
   command(command: NonNullable<OperatorRequests["command"]>) {
     if (
       command === "start" &&
-      (this.requests.command === "stop" || this.requests.command === "reset")
+      (this.requests.command === "stop" ||
+        this.requests.command === "reset" ||
+        this.requests.command === "resetFault")
     )
       return;
     this.requests.command = command;
@@ -235,7 +255,12 @@ export class Simulation {
     this.requests = { command: null, speed: this.config.speed };
     this.measurements = new ProductionMeasurements(this.config.speed > 0);
     this.feeder = new Feeder(this.config, this.production, this.measurements);
-    this.state = initial(this.config, this.feeder, this.controller);
+    this.state = initial(
+      this.config,
+      this.feeder,
+      this.controller ?? localController,
+    );
+    this.rejectBaseline = 0;
     this.encoder.reset();
     this.tracking = new ProductTracker(
       this.config.tracking,
@@ -243,6 +268,11 @@ export class Simulation {
       this.state.inputs,
     );
     this.comparison?.reset();
+    this.station = new RejectStation(this.config, this.measurements);
+    this.sequence = new RejectSequence(
+      this.tracking,
+      this.config.rejectTimeouts,
+    );
     this.history = new ProcessHistory(this.state.inputs);
     this.history.scan(this.state.inputs, this.state.mechanical, 0, 0);
     this.acceptedHz = this.config.defaultHz;
@@ -251,6 +281,8 @@ export class Simulation {
   }
   resetCounts() {
     this.feeder.resetCounts();
+    if (this.station.transfer) this.feeder.introduced++;
+    this.rejectBaseline = this.station.collected;
     this.epoch = this.state.time;
     for (const s of this.state.sensors) s.count = 0;
     this.publishCounts();
@@ -259,7 +291,8 @@ export class Simulation {
     const s = this.state;
     s.introduced = this.feeder.introduced;
     s.discharged = this.feeder.discharged;
-    s.active = s.products.length;
+    s.active = s.products.length + Number(!!this.station.transfer);
+    s.rejected = this.station.collected - this.rejectBaseline;
     s.perMinute =
       s.time > this.epoch ? (60 * s.discharged) / (s.time - this.epoch) : 0;
   }
@@ -289,7 +322,12 @@ export class Simulation {
     }
     this.acceptedHz = this.requests.speed / d.metresPerHz;
     const prior = s.mode;
-    s.mode = this.controller.scan(s.inputs, this.requests, s.outputs);
+    this.station.publish(s.inputs);
+    s.mode = (this.controller ?? this.sequence).scan(
+      s.inputs,
+      this.requests,
+      s.outputs,
+    );
     if (prior === "Starting" && s.mode === "Changing speed")
       s.mode = "Starting";
     this.requests.command = null;
@@ -297,6 +335,8 @@ export class Simulation {
     s.time = ++this.tick * d.stepSeconds;
     this.encoder.update(m.returnAngle, d.stepSeconds);
     this.feeder.advance(m.travel);
+    this.station.advance(s.outputs.SV01_Extend, s.products, s.time, m.running);
+    this.station.publish(s.inputs);
     // Sample before removing exited products to catch complete crossings.
     for (let i = 0; i < s.sensors.length; i++)
       sample(
@@ -357,6 +397,10 @@ export class Simulation {
       m.running,
       runningPortion,
       this.tracking.counts,
+      this.station,
+      this.sequence,
+      s.inputs,
+      s.outputs,
       result,
     );
     this.comparison?.update(this.tracking, s.products, s.time);

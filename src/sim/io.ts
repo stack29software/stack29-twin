@@ -1,13 +1,21 @@
 import type { Defect } from "./quality.ts";
 import type { InspectionStatus } from "./inspection.ts";
 export interface OperatorRequests {
-  command: "start" | "stop" | "reset" | null;
+  command:
+    "start" | "stop" | "reset" | "acknowledgeFault" | "resetFault" | null;
   speed: number;
 }
 export interface ControllerInputs {
   PE01_Detected: boolean;
   PE02_Detected: boolean;
   PE03_Detected: boolean;
+  CY01_Extended: boolean;
+  CY01_Retracted: boolean;
+  PS01_PressureAvailable: boolean;
+  PE04_RejectConfirmed: boolean;
+  PE05_BinFull: boolean;
+  GS01_GuardClosed: boolean;
+  Bin_ServiceActive: boolean;
   PE01_Latch: number | null;
   PE02_Latch: number | null;
   PE03_Latch: number | null;
@@ -33,6 +41,7 @@ export interface ControllerInputs {
   Drive_ActualSpeed: number;
 }
 export interface ControllerOutputs {
+  SV01_Extend: boolean;
   Drive_Enable: boolean;
   Drive_SpeedReference: number;
   StackLight_Green: boolean;
@@ -40,7 +49,12 @@ export interface ControllerOutputs {
   StackLight_Red: boolean;
 }
 export type OperatingState =
-  "Stopped" | "Starting" | "Running" | "Changing speed" | "Stopping";
+  | "Stopped"
+  | "Starting"
+  | "Running"
+  | "Changing speed"
+  | "Stopping"
+  | "Faulted";
 export interface Controller {
   reset?(): void;
   scan(

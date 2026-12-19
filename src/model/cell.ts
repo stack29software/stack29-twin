@@ -898,7 +898,7 @@ export function chute(m: Palette) {
     b = d.binZ;
   const bin = new Parts("Reject bin", [0, 0, b], m);
   const color = 0x2c687a,
-    depth = 0.46,
+    depth = d.bin.depth,
     high = h - 0.036;
   p.box([0, 0.012, b], [0.526, 0.024, depth + 0.062], slot, "paint", 0.005);
   p.box([0, 0.045, b - depth / 2 - 0.017], [0.44, 0.05, 0.017], steel);

@@ -229,7 +229,7 @@ export function packages() {
   const fold = new T.InstancedMesh(
     new T.BoxGeometry(0.00035, 0.0006, b - 0.005),
     new T.MeshStandardMaterial({ color: 0x443329 }),
-    d.maxProducts * 2,
+    d.packInstances * 2,
   );
   fold.frustumCulled = false;
   const group = new T.Group();
@@ -273,7 +273,7 @@ export function packages() {
       mesh = new T.InstancedMesh(
         a.crushed ? damaged : plain,
         material,
-        d.maxProducts,
+        d.packInstances,
       );
       mesh.name = "PK";
       mesh.frustumCulled = false;

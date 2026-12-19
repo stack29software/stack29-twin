@@ -16,7 +16,8 @@ export type Stage =
   | "Awaiting outfeed"
   | "Completed"
   | "Tracking error";
-type Completion = "Accepted" | "Unrejected defect" | "Unresolved" | "Missing";
+type Completion =
+  "Rejected" | "Accepted" | "Unrejected defect" | "Unresolved" | "Missing";
 export class Track {
   id: number;
   recipeId: string;
@@ -106,6 +107,9 @@ export class ProductTracker {
   travel = 0;
   private lastCount: number;
   private time = 0;
+  get now() {
+    return this.time;
+  }
   private serial = 1000;
   private requests = 0;
   private occupiedAtBoot: boolean;
@@ -333,6 +337,12 @@ export class ProductTracker {
     }
   }
 
+  confirmReject(t: Track) {
+    if (!t.rejectRequired || !this.active.includes(t)) return;
+    t.completion = "Rejected";
+    this.counts.rejected++;
+    this.archive(t);
+  }
   private complete(t: Track, missing = false) {
     if (missing) this.issue("Missing PE-02", t);
     if (t.inspection === null || t.inspection === "Pending") {
@@ -347,6 +357,9 @@ export class ProductTracker {
       this.counts.accepted++;
     } else t.completion = "Unresolved";
     if (t.completion === "Unresolved" || missing) this.counts.unresolved++;
+    this.archive(t);
+  }
+  private archive(t: Track) {
     t.stage = t.problem ? "Tracking error" : "Completed";
     this.active.splice(this.active.indexOf(t), 1);
     this.history.unshift(t);

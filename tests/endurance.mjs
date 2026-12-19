@@ -32,7 +32,7 @@ try {
         data.frames++;
         const s = r.sim.state;
         if (
-          s.introduced !== s.discharged + s.products.length ||
+          s.introduced !== s.discharged + s.rejected + s.active ||
           s.products.some(
             (p) => p.gap !== null && p.gap < r.sim.config.spacing - 1e-6,
           )
@@ -41,7 +41,7 @@ try {
         if (s.introduced !== data.lastID) {
           if (
             s.products.at(-1).id !== data.lastID + 1 ||
-            new Set(s.products.map((p) => p.id)).size !== s.active
+            new Set(s.products.map((p) => p.id)).size !== s.products.length
           )
             data.errors++;
           data.lastID = s.introduced;

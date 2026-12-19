@@ -102,6 +102,10 @@ export class Runtime {
       const t = performance.now();
       const before = sim.displayTravel,
         o = sim.state.outputs;
+      const revision = sim.station.revision,
+        red = o.StackLight_Red,
+        valve = o.SV01_Extend,
+        beam = sim.state.inputs.PE04_RejectConfirmed;
       const green = o.StackLight_Green,
         amber = o.StackLight_Amber,
         running = sim.state.inputs.Drive_Running;
@@ -113,6 +117,10 @@ export class Runtime {
       }
       if (
         this.capture ||
+        revision !== sim.station.revision ||
+        red !== o.StackLight_Red ||
+        valve !== o.SV01_Extend ||
+        beam !== sim.state.inputs.PE04_RejectConfirmed ||
         before !== sim.displayTravel ||
         green !== o.StackLight_Green ||
         amber !== o.StackLight_Amber ||

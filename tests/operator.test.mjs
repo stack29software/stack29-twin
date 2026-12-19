@@ -5,7 +5,7 @@ import { localOperator, AlarmHistory } from "../src/sim/operator.ts";
 import { machine, layout, dimensions } from "../src/config.ts";
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-8, a + " vs " + b);
 function setup() {
-  const sim = new Simulation();
+  const sim = new Simulation(layout({ ...dimensions, defectRate: 0 }));
   const port = localOperator(sim);
   return {
     sim,

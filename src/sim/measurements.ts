@@ -1,3 +1,6 @@
+import type { RejectStation } from "./rejectStation.ts";
+import type { RejectSequence } from "./sequence.ts";
+import type { ControllerInputs, ControllerOutputs } from "./io.ts";
 import type { InspectionResult } from "./inspection.ts";
 import type { ProductTracker, Track } from "./tracking.ts";
 
@@ -5,6 +8,8 @@ interface Stock {
   id: number;
   defective: boolean;
   failed: boolean;
+  verified?: boolean;
+  trackingId?: number;
   rejectRequired: boolean;
 }
 type Event = { time: number } & (
@@ -19,6 +24,12 @@ type Event = { time: number } & (
       rejectRequired: boolean;
     }
   | { type: "started" | "stopped" }
+  | {
+      type: "displaced" | "collected" | "confirmed";
+      product?: number;
+      target?: number;
+    }
+  | { type: "extend command" | "extended" | "home"; target?: number }
 );
 
 // Plant-side observer. Keep ground truth only until exit and the last pending
@@ -34,6 +45,10 @@ export class ProductionMeasurements {
     goodDischarged: 0,
     defectiveDischarged: 0,
     escapedInspection: 0,
+    unverifiedDischarged: 0,
+    defectiveRejected: 0,
+    collected: 0,
+    incorrectProductRejections: 0,
     confirmedRejected: 0,
     falseRejections: 0,
   };
@@ -50,6 +65,7 @@ export class ProductionMeasurements {
   };
   private readonly controller = {
     registered: 0,
+    rejected: 0,
     accepted: 0,
     rejectionRequests: 0,
     trackingDiscrepancies: 0,
@@ -62,6 +78,42 @@ export class ProductionMeasurements {
     totalSeconds: 0,
     travelMetres: 0,
   };
+  private readonly rejection = {
+    confirmedCycles: 0,
+    unconfirmedCycles: 0,
+    displaced: 0,
+    extensionCommands: 0,
+    totalSeconds: 0,
+  };
+  private readonly pneumatic = {
+    extensions: 0,
+    retractions: 0,
+    completedCycles: 0,
+  };
+  private readonly timeUse = {
+    productive: 0,
+    rejectionStopped: 0,
+    fault: 0,
+    binService: 0,
+    operatorStopped: 0,
+  };
+  private readonly inventory = {
+    onConveyor: 0,
+    beingRejected: 0,
+    inChute: 0,
+    inBin: 0,
+    removed: 0,
+  };
+  private lastCommand = false;
+  private lastPosition = 0;
+  private direction = 0;
+  private reachedEnd = false;
+  private lastBeam = false;
+  private awaiting = false;
+  private intended?: number;
+  private cycleStart: number | null = null;
+  private cycleSeconds = 0;
+  private closedCycles = 0;
   private running: boolean;
   private since = 0;
   private accumulatedRun = 0;
@@ -81,15 +133,15 @@ export class ProductionMeasurements {
       rejectRequired: false,
     });
     this.physical.introduced++;
+    this.inventory.onConveyor++;
     if (defective) this.physical.defectiveIntroduced++;
     this.record({ type: "introduced", time, product: id, defective });
   }
   acquire(track: Track, id: number | undefined, time: number) {
     this.inspection.inspected++;
-    this.pending.set(track.requestId!, {
-      track,
-      stock: id === undefined ? undefined : this.active.get(id),
-    });
+    const stock = id === undefined ? undefined : this.active.get(id);
+    if (stock) stock.trackingId = track.id;
+    this.pending.set(track.requestId!, { track, stock });
     this.record({
       type: "acquired",
       time,
@@ -126,6 +178,7 @@ export class ProductionMeasurements {
         break;
     }
     if (stock) {
+      stock.verified = value.status === "Pass" || value.status === "Fail";
       stock.failed = value.status === "Fail";
       stock.rejectRequired = track.rejectRequired;
     }
@@ -143,7 +196,9 @@ export class ProductionMeasurements {
     const stock = this.active.get(id)!;
     this.active.delete(id);
     const p = this.physical;
+    this.inventory.onConveyor--;
     p.discharged++;
+    if (!stock.verified) p.unverifiedDischarged++;
     if (stock.defective) {
       p.defectiveDischarged++;
       if (!stock.failed) p.escapedInspection++;
@@ -156,14 +211,118 @@ export class ProductionMeasurements {
       defective: stock.defective,
     });
   }
+  displaced(product: number, time: number) {
+    this.rejection.displaced++;
+    this.inventory.onConveyor--;
+    this.record({ type: "displaced", time, product, target: this.intended });
+  }
+  collect(product: number, time: number) {
+    const stock = this.active.get(product)!;
+    this.active.delete(product);
+    const p = this.physical;
+    p.collected++;
+    if (stock.defective) p.defectiveRejected++;
+    else p.falseRejections++;
+    if (this.intended === undefined || this.intended !== stock.trackingId)
+      p.incorrectProductRejections++;
+    this.record({ type: "collected", time, product, target: this.intended });
+  }
+  private observeStation(
+    time: number,
+    run: number,
+    station: RejectStation,
+    seq: RejectSequence,
+    i: ControllerInputs,
+    o: ControllerOutputs,
+  ) {
+    const inv = this.inventory,
+      p = station.transfer;
+    inv.inBin = station.binCount;
+    inv.removed = station.removed;
+    inv.beingRejected = Number(p?.phase === "pushing");
+    inv.inChute = Number(!!p && !inv.beingRejected);
+    const dt = time - this.motion.totalSeconds,
+      usage = this.timeUse;
+    if (station.servicingThisScan) usage.binService += dt;
+    else if (seq.fault) usage.fault += dt;
+    else {
+      usage.productive += run;
+      if (seq.rejecting) usage.rejectionStopped += Math.max(0, dt - run);
+      else usage.operatorStopped += Math.max(0, dt - run);
+    }
+    const r = this.rejection;
+    if (seq.rejecting) {
+      this.cycleStart ??= this.motion.totalSeconds;
+      r.totalSeconds += dt;
+    } else if (this.cycleStart !== null) {
+      if (!seq.fault || seq.fault === "Reject bin full") {
+        this.closedCycles++;
+        this.cycleSeconds += this.motion.totalSeconds - this.cycleStart;
+      }
+      this.cycleStart = null;
+    }
+    if (o.SV01_Extend && !this.lastCommand) {
+      this.intended = seq.target?.id;
+      this.awaiting = true;
+      r.extensionCommands++;
+      this.record({
+        type: "extend command",
+        time: this.motion.totalSeconds,
+        target: this.intended,
+      });
+    }
+    this.lastCommand = o.SV01_Extend;
+    const pos = station.fraction;
+    if (pos !== this.lastPosition) {
+      const direction = Math.sign(pos - this.lastPosition);
+      if (this.direction !== direction) {
+        if (direction > 0) this.pneumatic.extensions++;
+        else this.pneumatic.retractions++;
+        this.direction = direction;
+      }
+      if (i.CY01_Extended && !this.reachedEnd) {
+        this.reachedEnd = true;
+        this.record({ type: "extended", time, target: this.intended });
+      }
+      if (i.CY01_Retracted && direction < 0 && this.reachedEnd) {
+        this.pneumatic.completedCycles++;
+        this.reachedEnd = false;
+        this.record({ type: "home", time, target: this.intended });
+      }
+      this.lastPosition = pos;
+    }
+    if (i.PE04_RejectConfirmed && !this.lastBeam) {
+      if (this.awaiting) {
+        r.confirmedCycles++;
+        this.awaiting = false;
+        this.physical.confirmedRejected++;
+      }
+      this.record({
+        type: "confirmed",
+        time,
+        product: p?.product.id,
+        target: this.intended,
+      });
+    }
+    this.lastBeam = i.PE04_RejectConfirmed;
+    if (this.awaiting && (seq.fault || (!o.SV01_Extend && i.CY01_Retracted))) {
+      r.unconfirmedCycles++;
+      this.awaiting = false;
+    }
+  }
   scan(
     time: number,
     travel: number,
     running: boolean,
     runningPortion: number,
     counts: Readonly<ProductTracker["counts"]>,
+    station: RejectStation,
+    seq: RejectSequence,
+    i: ControllerInputs,
+    o: ControllerOutputs,
     result?: InspectionResult,
   ) {
+    this.observeStation(time, runningPortion, station, seq, i, o);
     const m = this.motion;
     if (running !== this.running) {
       const transition = m.totalSeconds + (running ? 0 : runningPortion);
@@ -180,6 +339,7 @@ export class ProductionMeasurements {
     m.travelMetres = travel;
     const c = this.controller;
     c.registered = counts.registered;
+    c.rejected = counts.rejected;
     c.accepted = counts.accepted;
     c.rejectionRequests = counts.required;
     c.trackingDiscrepancies = counts.discrepancies;
@@ -193,7 +353,16 @@ export class ProductionMeasurements {
       this.accumulatedRun + (this.running ? total - this.since : 0),
     );
     return {
-      physical: { ...this.physical },
+      physical: { ...this.physical, remaining: this.active.size },
+      inventory: { ...this.inventory, discharged: this.physical.discharged },
+      rejection: {
+        ...this.rejection,
+        averageSeconds: this.closedCycles
+          ? this.cycleSeconds / this.closedCycles
+          : 0,
+      },
+      pneumatic: { ...this.pneumatic },
+      timeUse: { ...this.timeUse },
       inspection: {
         ...this.inspection,
         incorrectDecisions:
