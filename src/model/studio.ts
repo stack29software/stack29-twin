@@ -7,13 +7,13 @@ import { cabinet, motor } from "./equipment";
 import { conveyor, photoEye } from "./conveyor";
 import { palette, texture } from "./parts";
 
-export function installation() {
+export function installation(cabinetLogo: HTMLImageElement) {
   const m = palette();
   const root = new T.Group();
   root.add(
     conveyor(d, m),
     motor(d, m),
-    cabinet(d, m),
+    cabinet(d, m, cabinetLogo),
     ...[0, 1, 2].map((i) => photoEye(d, m, i)),
     encoder(m),
     gantry(m),

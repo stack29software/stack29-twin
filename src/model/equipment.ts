@@ -164,7 +164,7 @@ export function motor(d: Layout, m: Palette) {
   return mount.finish();
 }
 
-export function cabinet(d: Layout, m: Palette) {
+export function cabinet(d: Layout, m: Palette, logo: HTMLImageElement) {
   const [w, h, b] = d.cabinet,
     z = b / 2,
     face = z + 0.025;
@@ -239,11 +239,7 @@ export function cabinet(d: Layout, m: Palette) {
   const plate = texture(512, 144, (c) => {
     c.fillStyle = "#222931";
     c.fillRect(0, 0, 512, 144);
-    c.fillStyle = "#ff6323";
-    c.fillRect(0, 0, 18, 144);
-    c.fillStyle = "white";
-    c.font = "bold 98px Arial";
-    c.fillText("Stack29", 62, 106);
+    c.drawImage(logo, 24, 15.1, 464, 114);
   });
   door.decal([-0.214, h - 0.084, face + 0.001], 0.177, 0.05, plate);
   p.group.add(door.finish());

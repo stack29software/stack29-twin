@@ -5,6 +5,7 @@ import { schedule, filters } from "./sim/schedule";
 import { recipeError, type RecipeSettings } from "./sim/operator";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { ControllerStatus, OperatorPort } from "./sim/operator";
+import stack29Logo from "./assets/stack29-dark.svg";
 import "./operator.css";
 
 const icons = {
@@ -1127,10 +1128,7 @@ export function OperatorPanel({
       }}
     >
       <div className="panelTop">
-        <strong>
-          <em />
-          Stack29
-        </strong>
+        <img src={stack29Logo} alt="Stack29" width="1531" height="376" />
         <span>IC-01 · Product inspection cell</span>
         <small>Simulated controller</small>
         <button onClick={exit}>

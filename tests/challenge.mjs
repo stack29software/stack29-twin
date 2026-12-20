@@ -7,10 +7,8 @@ try {
   assert.equal(await page.getByRole("dialog").getByRole("button").count(), 1);
   await button("Close").click();
   assert.equal(await page.getByLabel(/Graphics quality/).count(), 0);
-  await page
-    .locator("header")
-    .getByRole("button", { name: "Run simulation" })
-    .waitFor();
+  await button("Run simulation").waitFor();
+  await button("Camera view: Overview").click();
   await button("Open HMI").click();
   await button("Recipes").click();
   await page.getByLabel(/Sensitivity · %/).fill("90");

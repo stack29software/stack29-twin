@@ -19,7 +19,7 @@ The world origin is on the floor beneath midspan. Y is up and travel is along +X
 
 Assemblies use stable Three.js names with local mount references. For a future GLB replacement keep its enclosing transform and register its shaft or plinth to local zero. Check the drive input, output and gland or the cabinet base, hinge and beacon references before swapping geometry. The cabinet yaw is in radians.
 
-The labels and Stack29 stack mark are illustrative. No manufacturer CAD, approved brand artwork or wiring schedule was supplied. Cables terminate at the visible trunking. Hidden connections and cabinet internals are omitted.
+The equipment labels are illustrative. The cabinet uses the original Stack29 wordmark. No manufacturer CAD or wiring schedule was supplied. Cables terminate at the visible trunking. Hidden connections and cabinet internals are omitted.
 
 
 ## Operating assumptions

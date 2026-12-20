@@ -15,7 +15,7 @@ async function changed(page, action, label) {
   console.log(label, "OK");
 }
 async function reset(page) {
-  await page.getByLabel("View controls").click();
+  await page.getByRole("button", { name: /^Camera view:/ }).click();
   await page.getByRole("button", { name: "Overview" }).press("Enter");
   await page.mouse.move(210, 230);
 }
@@ -45,6 +45,7 @@ try {
   await changed(page, () => page.mouse.wheel(0, -310), "wheel zoom");
   const moved = await pixels(page);
   await page.getByLabel("View controls").click();
+  assert.equal(await page.getByRole("button", { name: "Overview" }).count(), 0);
   await page.keyboard.press("Escape");
   assert.ok(moved.equals(await pixels(page)), "re-render changed camera");
   await reset(page);
@@ -56,6 +57,16 @@ try {
   await page.close();
   const phone = await open(390, 844, 3);
   await phone.getByRole("button", { name: "Close", exact: true }).click();
+  const view = phone.getByRole("button", { name: /^Camera view:/ });
+  const help = phone.getByLabel("View controls");
+  const bar = phone.getByRole("button", { name: "Run simulation" });
+  const [v, h, b] = await Promise.all([
+    view.boundingBox(),
+    help.boundingBox(),
+    bar.boundingBox(),
+  ]);
+  assert.equal(v.y, h.y);
+  assert.ok(v.x + v.width < h.x && b.y > 700);
   await phone.emulateMedia({ reducedMotion: "reduce" });
   const client = await phone.context().newCDPSession(phone);
   await changed(
@@ -95,6 +106,10 @@ try {
       ),
     "pinch zoom",
   );
+  assert.equal(await view.getAttribute("aria-label"), "Camera view: Free orbit");
+  await view.tap();
+  await phone.getByRole("button", { name: "Control cabinet" }).tap();
+  assert.equal(await view.getAttribute("aria-label"), "Camera view: Control cabinet");
   await phone.setViewportSize({ width: 844, height: 390 });
   assert.equal(await phone.getByLabel(/Graphics quality/).count(), 0);
   await phone.goto(url + "?stats=1");

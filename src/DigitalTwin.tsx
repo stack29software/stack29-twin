@@ -7,6 +7,7 @@ import { Component, useEffect, useRef, useState, type ReactNode } from "react";
 import { Canvas } from "@react-three/fiber";
 import { Scene, type Navigation } from "./Scene";
 import { dimensions, presets, type Quality } from "./config";
+import stack29Logo from "./assets/stack29-primary.svg";
 import "@fontsource-variable/inter/index.css";
 import "./style.css";
 
@@ -96,12 +97,21 @@ export function DigitalTwin() {
   const [quality, setQuality] = useState<Quality>(
     initial === "high" || initial === "low" ? initial : "medium",
   );
-  const [panel, setPanel] = useState<"quality" | "help" | null>(null);
+  const [panel, setPanel] = useState<"quality" | "help" | "views" | null>(null);
+  const [activeView, setActiveView] = useState<View | "Free orbit">("Overview");
+  const viewButton = useRef<HTMLButtonElement>(null);
   const [stats, setStats] = useState<HTMLElement | null>(null);
   const [exploring, setExploring] = useState(false);
   const [full, setFull] = useState(false);
   const [lost, setLost] = useState(false);
   const [hmi, setHmi] = useState<"closed" | "travel" | "open">("closed");
+  const returnToViewButton = useRef(false);
+  useEffect(() => {
+    if (hmi === "closed" && returnToViewButton.current) {
+      returnToViewButton.current = false;
+      viewButton.current?.focus();
+    }
+  }, [hmi]);
   const wasExploring = useRef(false);
   const [recipes, setRecipes] = useState(false);
   const resumeAfterSample = useRef(false);
@@ -117,15 +127,20 @@ export function DigitalTwin() {
     runtime.preset?.(view);
     runtime.refresh();
   }
+  function chooseView(view: View) {
+    viewButton.current?.focus();
+    selectView(view);
+  }
   function open() {
     inspect(false);
   }
-  function inspect(showRecipes: boolean) {
+  function inspect(showRecipes: boolean, returnFocus = false) {
     if (!runtime.sim.state.inputs.QS01_Power) {
       selectView("Control cabinet");
       return;
     }
     if (hmi !== "closed") return;
+    returnToViewButton.current = returnFocus;
     setRecipes(showRecipes);
     wasExploring.current = exploring && !runtime.sample;
     if (runtime.sample) selectView("Overview");
@@ -173,7 +188,13 @@ export function DigitalTwin() {
       if (!menus.current?.contains(e.target as Node)) setPanel(null);
     }
     function escape(e: KeyboardEvent) {
-      if (e.key === "Escape") setPanel(null);
+      if (e.key !== "Escape") return;
+      if (menus.current?.contains(document.activeElement)) {
+        menus.current.querySelector<HTMLButtonElement>(
+          'button[aria-expanded="true"]',
+        )?.focus();
+      }
+      setPanel(null);
     }
     function fullscreen() {
       setFull(!!document.fullscreenElement);
@@ -209,6 +230,7 @@ export function DigitalTwin() {
               open={open}
               runtime={runtime}
               exploring={setExploring}
+              activeView={setActiveView}
               quality={quality}
               nav={nav}
               stats={stats}
@@ -223,26 +245,29 @@ export function DigitalTwin() {
         )}
         <header>
           <div className={exploring ? "brand hidden" : "brand"}>
-            <svg viewBox="0 0 36 36" width="35" height="35" aria-hidden>
-              <path
-                fill="#f15a24"
-                d="M1 9 18 1l17 8-17 8zM1 14l17 8 17-8v6l-17 8-17-8zM1 24l17 8 17-8v5l-17 8-17-8z"
-                transform="scale(1 .95)"
-              />
-            </svg>
-            Stack29<span>Digital twin</span>
+            <img src={stack29Logo} alt="Stack29" width="1531" height="376" />
+            <span>Digital twin</span>
           </div>
-          {regular && (
-            <Challenge sim={runtime.sim} edit={() => inspect(true)} />
-          )}
           <div className="menus" ref={menus}>
             <button
-              className="surface openHmi"
-              aria-label="Open HMI"
-              onClick={open}
+              className="surface viewSelect"
+              aria-label={`Camera view: ${activeView}`}
+              aria-expanded={panel === "views"}
+              aria-controls={panel === "views" ? "camera-views" : undefined}
+              ref={viewButton}
+              onClick={() => setPanel(panel === "views" ? null : "views")}
             >
-              <Icon name="screen" />
-              HMI
+              <span>{activeView}</span>
+              <Icon name="down" />
+            </button>
+            <button
+              className="surface"
+              aria-label="View controls"
+              title="View controls"
+              aria-expanded={panel === "help"}
+              onClick={() => setPanel(panel === "help" ? null : "help")}
+            >
+              <Icon name="help" />
             </button>
             {!regular && (
               <button
@@ -256,15 +281,6 @@ export function DigitalTwin() {
                 <Icon name="down" />
               </button>
             )}
-            <button
-              className="surface"
-              aria-label="View controls"
-              title="View controls"
-              aria-expanded={panel === "help"}
-              onClick={() => setPanel(panel === "help" ? null : "help")}
-            >
-              <Icon name="help" />
-            </button>
             {!regular && panel === "quality" && (
               <div className="surface panel">
                 <strong>Graphics quality</strong>
@@ -283,21 +299,34 @@ export function DigitalTwin() {
                 ))}
               </div>
             )}
-            {panel === "help" && (
-              <div className="surface panel viewPanel">
-                <strong>Camera views</strong>
+            {panel === "views" && (
+              <div className="surface panel viewPanel" id="camera-views">
                 <div className="viewChoices">
                   {views.map((view) => (
                     <button
                       key={view}
-                      aria-pressed={runtime.view === view}
-                      onClick={() => selectView(view)}
+                      aria-pressed={activeView === view}
+                      onClick={() => chooseView(view)}
                     >
                       {view}
-                      {runtime.view === view && <Icon name="check" />}
+                      {activeView === view && <Icon name="check" />}
                     </button>
                   ))}
                 </div>
+                <button
+                  className="hmiChoice"
+                  onClick={() => {
+                    viewButton.current?.focus();
+                    inspect(false, true);
+                  }}
+                >
+                  Open HMI
+                  <Icon name="screen" />
+                </button>
+              </div>
+            )}
+            {panel === "help" && (
+              <div className="surface panel viewPanel">
                 <strong>View controls</strong>
                 <dl>
                   <dt>Orbit</dt>
@@ -318,6 +347,7 @@ export function DigitalTwin() {
             )}
           </div>
         </header>
+        {regular && <Challenge sim={runtime.sim} edit={() => inspect(true)} />}
         {!expanded && params.get("stats") === "1" && (
           <pre className="stats" ref={setStats}>
             Idle

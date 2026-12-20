@@ -1,8 +1,4 @@
-.twin .openHmi {
-  padding: 0 14px;
-  font-weight: 630;
-}
-.twin .viewport[inert] :is(header, footer, .debugToggle, .stats) {
+.twin .viewport[inert] :is(header, footer, .challenge, .debugToggle, .stats) {
   visibility: hidden;
 }
 .twin .operator {
@@ -75,18 +71,10 @@
   padding: 12px var(--pad);
   gap: 22px;
 }
-.twin .operator .panelTop strong {
-  font-size: 21px;
-  letter-spacing: -0.05em;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.twin .operator .panelTop em {
-  width: 7px;
-  height: 22px;
-  background: #ff6529;
-  transform: skew(-14deg);
+.twin .operator .panelTop img {
+  display: block;
+  width: clamp(100px, 31vw, 125px);
+  height: auto;
 }
 .twin .operator .panelTop span {
   border-left: 1px solid #567183;
@@ -566,13 +554,6 @@
   .twin .operator .schematic text {
     font-size: 20px;
   }
-  .twin .openHmi {
-    font-size: 12px;
-    padding: 0 8px;
-  }
-  .twin .openHmi svg {
-    display: none;
-  }
   .twin .brand span {
     display: none;
   }
@@ -584,12 +565,6 @@
 @media (max-width: 390px) {
   .twin {
     --gap: 11px;
-  }
-  .twin .brand {
-    font-size: 19px;
-  }
-  .twin .brand svg {
-    width: 22px;
   }
   .twin .menus {
     gap: 4px;
@@ -719,7 +694,37 @@
   margin: 8px auto;
 }
 .twin .operator .plan svg {
+  height: auto;
   max-height: clamp(184px, 30vh, 235px);
+}
+.twin .operator .plan {
+  container-type: inline-size;
+}
+.twin .operator .planLegend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 4px 0 0;
+  font-size: 12px;
+  font-weight: 600;
+}
+.twin .operator .planLegend span::before {
+  content: "";
+  display: inline-block;
+  width: 12px;
+  height: 9px;
+  margin-right: 5px;
+  border: 1.5px solid #226e98;
+  background: white;
+}
+.twin .operator .planLegend span + span::before {
+  border-color: #c46b20;
+  background: #ffdfbe;
+}
+@container (max-width: 520px) {
+  .twin .operator .schematic.plan text {
+    font-size: clamp(16px, 3.2cqw + 10px, 24px);
+  }
 }
 .twin .operator .signals.manual {
   gap: 8px;
@@ -951,12 +956,6 @@
   }
   .twin .operator .ioRow {
     grid-template-columns: 54px minmax(0, 1fr) 78px;
-  }
-  .twin .operator .plan {
-    overflow-x: auto;
-  }
-  .twin .operator .plan svg {
-    min-width: 545px;
   }
   .twin .operator .panelFoot .mode {
     min-width: 0;

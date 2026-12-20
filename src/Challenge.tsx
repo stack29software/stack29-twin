@@ -232,7 +232,8 @@ export function Challenge({
                 </div>
               </div>
               <p>
-                Open <b>HMI → Recipes</b> to tune belt speed, feed interval and
+                Choose <b>Open HMI</b> in the camera dropdown, then open{" "}
+                <b>Recipes</b> to tune belt speed, feed interval and
                 inspection sensitivity. Select <b>Apply</b>, then{" "}
                 <b>Return to 3D</b> and <b>Run simulation</b>.
               </p>

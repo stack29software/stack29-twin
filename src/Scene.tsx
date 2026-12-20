@@ -10,9 +10,9 @@ import {
   type ComponentRef,
   type Ref,
 } from "react";
-import { useFrame, useThree } from "@react-three/fiber";
+import { useFrame, useLoader, useThree } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
-import { DirectionalLight, PerspectiveCamera } from "three";
+import { DirectionalLight, ImageLoader, PerspectiveCamera } from "three";
 import { constrainPan, home } from "./camera";
 import {
   installation,
@@ -21,6 +21,7 @@ import {
   floorMap,
 } from "./model/studio";
 import { machine as d, presets, type Quality } from "./config";
+import stack29Logo from "./assets/stack29-dark.svg";
 
 export interface Navigation {
   inspect: (show: () => void) => void;
@@ -67,15 +68,18 @@ export function Scene({
   nav,
   stats,
   exploring,
+  activeView,
 }: {
   open: () => void;
   runtime: Runtime;
   exploring: (moved: boolean) => void;
+  activeView: (view: View | "Free orbit") => void;
   quality: Quality;
   nav: Ref<Navigation>;
   stats: HTMLElement | null;
 }) {
-  const model = useMemo(installation, []);
+  const cabinetLogo = useLoader(ImageLoader, stack29Logo);
+  const model = useMemo(() => installation(cabinetLogo), [cabinetLogo]);
   const env = useMemo(environment, []);
   const floor = useMemo(floorMap, []);
   const boxes = model.boxes;
@@ -83,6 +87,7 @@ export function Scene({
   const camera = useThree((s) => s.camera) as PerspectiveCamera;
   const invalidate = useThree((s) => s.invalidate);
   const controls = useRef<Controls>(null!);
+  const orbiting = useRef(false);
   const sun = useRef<DirectionalLight>(null!);
   const shadow = presets[quality].shadow;
   useLayoutEffect(() => {
@@ -229,6 +234,7 @@ export function Scene({
     cancelAnimationFrame(frame.current);
     const sample = runtime.sample;
     runtime.view = "Overview";
+    activeView("Overview");
     if (sample) runtime.refresh();
     projection(runtime.view);
     controls.current.enabled = true;
@@ -251,6 +257,7 @@ export function Scene({
     c.enabled = false;
     exploring(true);
     runtime.view = name;
+    activeView(name);
     projection(name);
     const position = new Vector3(),
       target = new Vector3(),
@@ -356,6 +363,7 @@ export function Scene({
     zoom(factor) {
       if (!controls.current.enabled) return;
       exploring(true);
+      activeView("Free orbit");
       const c = controls.current;
       camera.position.sub(c.target).multiplyScalar(factor).add(c.target);
       c.update();
@@ -421,14 +429,25 @@ export function Scene({
       <PanelFace runtime={runtime} open={open} />
       <OrbitControls
         ref={controls}
-        onStart={() => exploring(true)}
+        onStart={() => {
+          orbiting.current = true;
+        }}
+        onEnd={() => {
+          orbiting.current = false;
+        }}
         enableDamping={false}
         minDistance={0.17}
         minPolarAngle={0.09}
         maxPolarAngle={Math.PI / 2 + 0.24}
         rotateSpeed={0.68}
         zoomSpeed={0.86}
-        onChange={limit}
+        onChange={() => {
+          if (orbiting.current) {
+            exploring(true);
+            activeView("Free orbit");
+          }
+          limit();
+        }}
       />
       {stats && <Telemetry output={stats} />}
     </>

@@ -71,6 +71,7 @@ export function CellPlan({
           ENC-01
         </text>
         <g {...select("Vision")} transform={`translate(${cam} 0)`}>
+          <rect x="-40" y="18" width="145" height="150" fill="transparent" />
           <rect
             x="-40"
             y="60"
@@ -122,7 +123,7 @@ export function CellPlan({
         ))}
         {[i.PE01_Detected, i.PE02_Detected, i.PE03_Detected].map((on, k) => (
           <g key={k} transform={`translate(${x(d.beams[k].x)} 0)`}>
-            <text textAnchor="middle" y="45">
+            <text x={k === 2 ? -13 : 0} textAnchor="middle" y="45">
               PE-0{k + 1}
             </text>
             <rect x="-9" y="52" width="18" height="14" rx="2" fill={eye(on)} />
@@ -136,6 +137,7 @@ export function CellPlan({
           </g>
         ))}
         <g {...select("Reject")} transform={`translate(${pusher} 0)`}>
+          <rect x="-38" y="4" width="154" height="210" fill="transparent" />
           <rect
             x="-20"
             y="4"
@@ -190,6 +192,7 @@ export function CellPlan({
           </text>
         </g>
         <g {...select("Drive")} transform="translate(659 78)">
+          <rect x="-6" y="-4" width="70" height="78" fill="transparent" />
           <rect
             width="57"
             height="42"
@@ -210,31 +213,11 @@ export function CellPlan({
           strokeWidth="3"
           fill="none"
         />
-        <rect
-          x="15"
-          y="188"
-          width="16"
-          height="13"
-          stroke={blue}
-          fill="white"
-          strokeWidth="2"
-        />
-        <text x="39" y="201">
-          Estimated pack
-        </text>
-        <rect
-          x="183"
-          y="188"
-          width="16"
-          height="13"
-          stroke={amber}
-          fill="#ffdfbe"
-          strokeWidth="2"
-        />
-        <text x="207" y="201">
-          Pending reject
-        </text>
       </svg>
+      <div className="planLegend">
+        <span>Estimated pack</span>
+        <span>Pending reject</span>
+      </div>
     </div>
   );
 }

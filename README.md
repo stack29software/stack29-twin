@@ -1,6 +1,6 @@
 # Stack29 digital twin
 
-The regular viewer opens with the production challenge. Select **Close**, open **HMI → Recipes**, edit the controls, select **Apply**, then **Return to 3D** and **Run simulation**. Each attempt compares the applied settings with the standard eight-hour shift under the same seeded conditions. The percentage is the change in net contribution relative to standard. A higher result only wins if the operating limits are met. **Last result** recalls the latest completed attempt until reload. Diagnostics and performance views skip the challenge.
+The regular viewer opens with the production challenge. Select **Close**, choose **Open HMI** in the camera dropdown, open **Recipes**, edit the controls, select **Apply**, then **Return to 3D** and **Run simulation**. Each attempt compares the applied settings with the standard eight-hour shift under the same seeded conditions. The percentage is the change in net contribution relative to standard. A higher result only wins if the operating limits are met. **Last result** recalls the latest completed attempt until reload. Diagnostics and performance views skip the challenge.
 
 ## Accelerated evaluation
 
@@ -30,16 +30,16 @@ pnpm dev --host 127.0.0.1 --port 5173 --strictPort
 
 Open [the viewer](http://127.0.0.1:5173/) or [development diagnostics](http://127.0.0.1:5173/?debug=1). Use the diagnostics quality menu or set `?quality=low`, `?quality=medium` (default) or `?quality=high`. Pixel ratio caps are 1, 1.5 and 2. Shadows use 512², 2048² and 4096² maps respectively. No automatic switching.
 
-Drag to orbit. Right-drag or drag with two fingers to pan. Pinch or scroll to zoom. Open **?** for all eight camera views and full screen. **Overview** restores the opening camera. **Packaging** pauses for a static sample. Selecting another view resumes a previously running simulation.
+Drag to orbit. Right-drag or drag with two fingers to pan. Pinch or scroll to zoom. Use the camera dropdown for all eight views. Open **?** for gesture help and full screen. **Overview** restores the opening camera. **Packaging** pauses for a static sample. Selecting another view resumes a previously running simulation.
 
 Append `?stats=1` to enable the developer readout. It samples frame intervals, calls, triangles, geometries, textures, buffer size and effective DPR while moving. It reads **Idle** after rendering stops.
 
 ## Operator HMI
 
-Select the physical CP-01 display or the **HMI** button. The camera frames the screen and a keyboard-accessible dialog opens. **Return to 3D** or Escape returns to the previous camera pose without resetting the machine. On phones the panel fills the screen. Scroll the content area for additional readings.
+Select the physical CP-01 display or choose **Open HMI** in the camera dropdown. The camera frames the screen and a keyboard-accessible dialog opens. **Return to 3D** or Escape returns to the previous camera pose without resetting the machine. On phones the panel fills the screen. Scroll the content area for additional readings.
 
 - **Overview** shows IC-01 and encoder-estimated packs. Select M-01, CAM-01 or CY-01 to open the corresponding screen. **Vision** pairs the latest result with its acquisition image. **Reject** shows end feedback and estimated intermediate travel.
-- Under **View controls (?) → Control cabinet**, select SA01 while stopped to change mode. Manual commissioning uses Overview for a timed jog, one feed or a test inspection, and Reject for empty strokes. Automatic mode requires a separate Start. SB01, SB02 and SB03 request Start, Stop and fault reset. Select ES01 again to release it or QS01 to restore power. Clear faults, acknowledge in Alarms, reset and start separately. These are illustrative simulation functions only.
+- Choose **Control cabinet** in the camera dropdown, then select SA01 while stopped to change mode. Manual commissioning uses Overview for a timed jog, one feed or a test inspection, and Reject for empty strokes. Automatic mode requires a separate Start. SB01, SB02 and SB03 request Start, Stop and fault reset. Select ES01 again to release it or QS01 to restore power. Clear faults, acknowledge in Alarms, reset and start separately. These are illustrative simulation functions only.
 - In **Recipes**, edit the active variant and select **Apply**. Feed settings affect new packs and vision settings affect new acquisitions. Applying another variant queues the change, inhibits feed, clears the line by encoder travel and stops before switching. If stopped, press Start to finish clearing. Cancel withdraws the queued recipe. Start separately after changeover.
 - **Drive** accepts 0–50 Hz. Use +, − or a typed value. Apply submits the edit. Cancel discards it. The drive trend shows the reference and actual frequency over 30 simulated seconds. At zero Hz an enabled drive resumes on a positive edit. Stop removes enable. Editing after Stop does not start the conveyor.
 - **Production** counts controller-accepted discharges and confirmed rejects and supports a confirmed counter reset. **I/O** presents read-only signals. **Alarms** shows active and historical conditions.

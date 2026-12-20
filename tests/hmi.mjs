@@ -67,6 +67,7 @@ try {
   const view = () => p.screenshot({ clip: area });
   await p.waitForTimeout(250);
   const prior = await view();
+  await p.getByRole("button", { name: /^Camera view:/ }).press("Enter");
   await button("Open HMI").press("Enter");
   await panel.waitFor();
   await p.keyboard.press("Escape");
@@ -79,7 +80,13 @@ try {
   const m = await open(390, 844, 3);
   const tap = (name) =>
     m.getByRole("button", { name, exact: true }).tap({ timeout: 2800 });
+  await tap("Close");
+  await tap("Camera view: Overview");
   await tap("Open HMI");
+  const plan = m.locator(".operator .plan");
+  assert.ok(await plan.evaluate((el) => el.scrollWidth <= el.clientWidth));
+  await tap("Open Reject");
+  await tap("Overview");
   await tap("Drive");
   await tap("Increase frequency");
   await tap("Apply");
