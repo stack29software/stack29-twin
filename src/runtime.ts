@@ -20,10 +20,27 @@ export const views = [
 export type View =
   | (typeof views)[number]
   | "Cabinet interior"
+  | "Safety relays"
   | "Drive keypad"
   | "I/O rack"
   | "Air supply"
   | "Vision hardware";
+
+export function controllerLabel(
+  execution: Simulation["execution"],
+  state: LinkStatus["state"] = "Connecting",
+) {
+  if (execution === "local") return "Simulated PLC";
+  if (execution === "shadow")
+    return (
+      "Simulated PLC · Comparison" + (state === "Online" ? "" : " · " + state)
+    );
+  return (
+    "Virtual PLC · " +
+    (execution === "commissioning" ? "Empty belt · " : "") +
+    state
+  );
+}
 
 // Browser adapter only. The standalone engine never reads a wall clock.
 export class Runtime {

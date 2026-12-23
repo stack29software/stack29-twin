@@ -76,6 +76,14 @@ try {
   console.log(
     "Physical selection, keyboard return, navigation, signal list, validation, stop, apply, start and camera restoration OK",
   );
+  await button("Open HMI").press("Enter");
+  await panel.waitFor();
+  await p.keyboard.press("Escape");
+  await p.waitForSelector(".panelTarget button:focus");
+  assert.equal(
+    await p.locator(".panelTarget button:focus").innerText(),
+    "Open HMI",
+  );
   await p.close();
   const m = await open(390, 844, 3);
   const tap = (name) =>
@@ -112,7 +120,15 @@ try {
   );
   assert.ok(bounds.every(Boolean));
   await tap("Return to 3D");
-  console.log("Touch apply, portrait, landscape controls and return OK");
+  await m.setViewportSize({ width: 390, height: 844 });
+  await tap("Open HMI");
+  await tap("Return to 3D");
+  await tap("Open cabinet");
+  await m.getByRole("button", { name: "Close door", exact: true }).waitFor();
+  assert.equal(await m.locator(".panelTarget button:visible").count(), 0);
+  console.log(
+    "Touch apply, portrait, landscape, keyboard focus and both cabinet actions OK",
+  );
 } finally {
   await browser.close();
 }

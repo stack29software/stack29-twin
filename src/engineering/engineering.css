@@ -37,11 +37,12 @@
 }
 .twin .benchHead {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   color: white;
   background: #102733;
-  padding: 16px 20px 14px;
+  padding: 12px 19px 5px;
 }
 .twin .benchHead small,
 .twin .bench h3 {
@@ -51,12 +52,15 @@
   color: #82dacb;
   text-transform: uppercase;
 }
-.twin .benchHead strong {
-  display: block;
-  font-size: 20px;
+.twin .benchHead h2 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+  font-size: 22px;
   letter-spacing: -0.03em;
 }
-.twin .benchHead button {
+.twin .benchHead .benchClose {
   font-size: 25px;
   background: #ffffff13;
   color: white;
@@ -66,9 +70,16 @@
   height: 36px;
 }
 .twin .bench .selectMode {
-  padding: 13px 18px;
-  border-bottom: 1px solid #dde5e8;
-  background: #f4f7f8;
+  position: relative;
+  padding: 3px 0;
+}
+.twin .bench .selectMode:is(:hover, :focus-within) {
+  color: #9cecd6;
+}
+.twin .bench .selectMode:focus-within {
+  outline: 2px solid #9cecd6;
+  outline-offset: 2px;
+  border-radius: 4px;
 }
 .twin .bench select {
   display: block;
@@ -82,8 +93,69 @@
   padding: 10px 6px;
 }
 .twin .bench .selectMode select {
+  cursor: pointer;
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  opacity: 0;
   font-size: 15px;
   font-weight: 670;
+}
+.twin .benchHead .controllerLine {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  align-items: center;
+  gap: 5px;
+  color: #d6e6eb;
+  font-size: 12px;
+}
+.twin .controllerLine [role="status"] {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.twin .controllerLine [role="status"]::before {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ffbf56;
+}
+.twin .controllerLine [data-state="Online"]::before {
+  background: #65e1af;
+}
+.twin .controllerLine [data-state="Offline"]::before {
+  background: #ff786c;
+}
+.twin .controllerLine button {
+  font-weight: 650;
+  color: #9cecd6;
+  height: 34px;
+  gap: 4px;
+}
+.twin .benchHead .controllerLine button[aria-expanded="true"] {
+  background: #244550;
+}
+.twin #viewer-links {
+  padding-bottom: 10px;
+  border-bottom: 1px solid #c9d8dd;
+}
+.twin .bench a {
+  color: #076857;
+  text-underline-offset: 3px;
+}
+.twin #viewer-links a {
+  display: block;
+  padding: 10px 12px;
+  margin: 4px 0;
+  background: #f1f7f7;
+  font-weight: 620;
+  border-radius: 7px;
+}
+.twin #viewer-links a:hover {
+  background: #d5ebe8;
 }
 .twin .benchBody {
   flex: 1;
@@ -210,6 +282,32 @@
   height: 8px;
   border-radius: 50%;
 }
+.twin .bench .safetyRelay {
+  margin: 10px 0;
+  padding: 6px 12px 2px;
+  border: 1px solid #d6e1e5;
+  border-left: 4px solid #dfac2c;
+  border-radius: 8px;
+  background: #fafcfc;
+}
+.twin .bench .safetyRelay .instrument:first-child {
+  font-weight: 680;
+  border-bottom: 1px solid #d6e1e5;
+  margin-bottom: 4px;
+}
+.twin .bench .safetyRelay .instrument:first-child b {
+  color: #95521a;
+}
+.twin .bench .safetyRelay[data-state="Ready"] .instrument:first-child b {
+  color: #027256;
+}
+.twin .bench .safetyRelay[data-state="Tripped"] {
+  border-left-color: #c64628;
+  background: #fff6f2;
+}
+.twin .bench .safetyRelay[data-state="Tripped"] .instrument:first-child b {
+  color: #a7331a;
+}
 .twin .bench .wireRow,
 .twin .bench .faultSwitch {
   width: 100%;
@@ -295,11 +393,8 @@
   .twin.engineering .benchHead {
     padding: 6px 13px;
   }
-  .twin.engineering .benchHead strong {
-    font-size: 14px;
-  }
-  .twin.engineering .selectMode {
-    padding: 6px 12px;
+  .twin.engineering .benchHead h2 {
+    font-size: 18px;
   }
   .twin.engineering .benchFoot {
     padding: 1px 12px 4px;
@@ -321,11 +416,10 @@
   .twin.engineering .benchHead small {
     display: none;
   }
-  .twin.engineering .benchHead strong {
-    font-size: 14px;
+  .twin.engineering .benchHead h2 {
+    font-size: 17px;
   }
-  .twin.engineering .benchFoot,
-  .twin.engineering .selectMode {
+  .twin.engineering .benchFoot {
     padding: 3px 12px;
   }
   .twin.engineering .benchFoot .keys {

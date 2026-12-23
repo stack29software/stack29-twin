@@ -11,6 +11,7 @@ export const modes = [
   "Vision",
   "Product tracking",
   "Fault finding",
+  "Safety relays",
 ] as const;
 export type Mode = (typeof modes)[number];
 type Key = (typeof schedule)[number][0];
@@ -117,6 +118,12 @@ export const wires = schedule.map(
       terminal,
       bank: bank?.id,
       x,
+      relay:
+        key === "ES01_Latched"
+          ? ("SR-01" as const)
+          : key === "GS01_GuardClosed"
+            ? ("SR-02" as const)
+            : undefined,
       wire: landing ? 101 + index : undefined,
       address,
       output: address?.startsWith("Q") ?? false,
@@ -177,6 +184,7 @@ export function route(w: Wire, external: boolean) {
                 ? ["JB-01"]
                 : ["JB-02"]),
           w.bank + " / " + w.terminal,
+          ...(w.relay ? [w.relay] : []),
           port,
         ]
       : w.device === "ENC-01"

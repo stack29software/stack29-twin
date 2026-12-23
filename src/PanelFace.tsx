@@ -1,5 +1,5 @@
-import { useEffect, useMemo } from "react";
-import { createPortal, useThree } from "@react-three/fiber";
+import { useEffect, useMemo, type RefObject } from "react";
+import { createPortal, useThree, useFrame } from "@react-three/fiber";
 import type { Object3D } from "three";
 import { Vector3 } from "three";
 import { cellState } from "./sim/operator";
@@ -17,6 +17,89 @@ export const panelCenter = new Vector3(...d.enclosure).addScaledVector(
   d.cabinet[2] / 2 + 0.0434,
 );
 panelCenter.y = d.panel.hmi;
+
+// Project the two targets into the viewer, keeping readable, keyboard-accessible
+// buttons at a constant screen size. No animation loop or React state per frame.
+const screenEdge = panelCenter
+  .clone()
+  .addScaledVector(new Vector3(outward.z, 0, -outward.x), -0.186);
+const handle = new Vector3(...d.panel.handle)
+  .applyAxisAngle(new Vector3(0, 1, 0), d.cabinetAngle)
+  .add(new Vector3(...d.enclosure));
+
+export function PanelTargets({
+  runtime,
+  screen,
+  door,
+}: {
+  runtime: Runtime;
+  screen: RefObject<HTMLDivElement | null>;
+  door: RefObject<HTMLDivElement | null>;
+}) {
+  const projected = useMemo(() => new Vector3(), []);
+  useFrame(({ camera, size: { width, height } }) => {
+    const front =
+      !runtime.doorOpen &&
+      runtime.view !== "Inspection camera" &&
+      projected
+        .copy(camera.position)
+        .sub(panelCenter)
+        .normalize()
+        .dot(outward) > 0.15;
+    function place(
+      el: HTMLDivElement | null,
+      point: Vector3,
+      isScreen: boolean,
+    ) {
+      if (!el) return;
+      const p = projected.copy(point).project(camera);
+      const x = Math.round(((1 + p.x) * width) / 2),
+        y = Math.round(((1 - p.y) * height) / 2);
+      const hide =
+        !front ||
+        Math.abs(p.z) > 1 ||
+        x < 6 ||
+        x > width - 6 ||
+        y < 60 ||
+        y > height - 55 ||
+        (isScreen && !runtime.sim.state.inputs.QS01_Power);
+      if (hide) {
+        if (!el.hidden) el.hidden = true;
+        return;
+      }
+      const key = [x, y, width, height].join("/");
+      if (el.hidden) el.hidden = false;
+      if (el.dataset.pose === key) return;
+      el.dataset.pose = key;
+      const half = isScreen ? 53 : 66;
+      const side = isScreen || x > width - 2 * half - 32 ? -1 : 1;
+      const vertical = width < 530 && height > width;
+      const centreX = Math.min(
+        width - half - 10,
+        Math.max(half + 10, x + (vertical ? 0 : side * (half + 35))),
+      );
+      const centreY = Math.max(
+        82,
+        Math.min(
+          height - 70,
+          y +
+            (isScreen ? -1 : 1) *
+              (vertical ? 92 : Math.abs(centreX - x) < half + 15 ? 56 : 24),
+        ),
+      );
+      const dx = centreX - x,
+        dy = centreY - y;
+      el.style.transform = "translate(" + x + "px," + y + "px)";
+      el.style.setProperty("--dx", dx + "px");
+      el.style.setProperty("--dy", dy + "px");
+      el.style.setProperty("--length", Math.hypot(dx, dy) + "px");
+      el.style.setProperty("--angle", Math.atan2(dy, dx) + "rad");
+    }
+    place(screen.current, screenEdge, true);
+    place(door.current, handle, false);
+  });
+  return null;
+}
 
 export function PanelFace({
   runtime,
@@ -117,7 +200,7 @@ export function PanelFace({
     <>
       <group>
         <mesh
-          position={[d.cabinet[0] / 2 - 0.059, 0.866, d.cabinet[2] / 2 + 0.07]}
+          position={d.panel.handle}
           onPointerOver={() => {
             gl.domElement.style.cursor = "pointer";
           }}

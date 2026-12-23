@@ -64,16 +64,8 @@ export function buildCabinet(r: Runtime) {
       dims(span, ductWidth, 0.006),
       0xb7c2c8,
       "paint",
+      0.001,
     );
-    const n = Math.floor(span / 0.019);
-    for (let i = 0; i < n; i++) {
-      const t = (i - (n - 1) / 2) * 0.019;
-      p.box(
-        [x + (vertical ? 0 : t), y + (vertical ? t : 0), back + 0.0666],
-        dims(0.003, 0.021, 0.001),
-        0x485762,
-      );
-    }
   }
   for (const x of [-sideDuct, sideDuct]) duct(x, 0.846, 1.36, true);
   const top = ductHeights[1] - ductWidth / 2 - 0.004;
@@ -147,8 +139,6 @@ export function buildCabinet(r: Runtime) {
     s.services.driveTrip,
     s.services.visionTrip,
   ];
-  const relay = () =>
-    power() && !s.state.inputs.ES01_Latched && s.state.inputs.GS01_GuardClosed;
   const io = () =>
     [...inputBits, ...outputBits]
       .map(
@@ -161,9 +151,10 @@ export function buildCabinet(r: Runtime) {
       .join("");
   const getters: Record<string, () => string> = {
     "PSU-01": () => (power() ? "24.0 V" : "OFF"),
-    "SR-01": () => (relay() ? "CLOSED" : "OPEN"),
-    "KA-01": () => (s.state.outputs.Drive_Enable ? "ON" : "OFF"),
-    "KA-02": () => (s.state.outputs.SV01_Extend ? "ON" : "OFF"),
+    "SR-01": () => s.relayStatus("SR-01"),
+    "SR-02": () => s.relayStatus("SR-02"),
+    "KA-01": () => (s.appliedOutputs.Drive_Enable ? "ON" : "OFF"),
+    "KA-02": () => (s.appliedOutputs.SV01_Extend ? "ON" : "OFF"),
     "IPC-01": () =>
       !power()
         ? "OFF"
@@ -207,11 +198,12 @@ export function buildCabinet(r: Runtime) {
     const drive = id === "VFD-01",
       y = drive ? driveY : railHeights[row],
       z = back + (drive ? 0.008 : 0.018) + depth,
+      safety = id === "SR-01" || id === "SR-02",
       breaker = id.startsWith("QF");
     const color =
       breaker || drive
         ? ivory
-        : id === "SR-01"
+        : safety
           ? yellow
           : row === 0
             ? aluminium
@@ -242,8 +234,35 @@ export function buildCabinet(r: Runtime) {
         );
       }
       if (drive) continue;
-      for (let i = 0; i < 3; i++) {
-        const a = (i - 1) * width * 0.216;
+      if (safety) {
+        // Recessed terminal blocks on the two ends of each DIN relay.
+        const rowY = edge * (height / 2 - 0.013);
+        device.box(
+          [0, rowY, 0.007],
+          [width - 0.003, 0.023, 0.016],
+          slot,
+          "paint",
+          0.001,
+        );
+        for (const offset of [-1.5, -0.5, 0.5, 1.5]) {
+          const x = offset * 0.0125;
+          device.cylinder([x, rowY, 0.016], 0.0048, 0.002, rubber, front);
+          device.cylinder([x, rowY, 0.017], 0.0034, 0.002, steel, front);
+          device.box([x, rowY, 0.018], [0.005, 0.001, 0.001], rubber);
+        }
+      }
+      for (let i = 0; i < (safety ? 4 : 3); i++) {
+        const a = safety ? (i - 1.5) * 0.0125 : (i - 1) * width * 0.216;
+        if (safety)
+          device.cylinder(
+            [a, edge * (height / 2 + 0.004), -0.034],
+            0.0036,
+            0.01,
+            ivory,
+            undefined,
+            "paint",
+            10,
+          );
         const shade =
           i === 0
             ? 0x2284bb
@@ -253,11 +272,13 @@ export function buildCabinet(r: Runtime) {
                 ? 0x1a9068
                 : 0xbd513c;
         const trough = ductHeights[row + (edge < 0 ? 1 : 0)];
+        // Turn behind the lip before entering the slotted side wall.
+        const lip = trough - y - edge * (ductWidth / 2 + 0.006);
         device.hose(
           [
             [a, edge * height * 0.48, -0.034],
-            [a, edge * (height / 2 + 0.009), -0.034],
-            [a + 0.005, edge * (height / 2 + 0.019), -0.058],
+            [a, edge * (height / 2 + 0.005), -0.034],
+            [a + 0.005, lip, -depth + 0.022],
             [a + 0.01, trough - y, -depth + 0.014],
           ],
           0.0027,
@@ -288,22 +309,63 @@ export function buildCabinet(r: Runtime) {
         ) => {
           c.fillStyle = fill;
           c.font = "bold " + size + "px Arial";
-          c.fillText(label, tx, ty, limit);
+          if (safety) {
+            // Compensate for the narrow aspect of the relay face.
+            c.save();
+            c.scale(2.45, 1);
+            c.fillText(label, tx / 2.45, ty, limit / 2.45);
+            c.restore();
+          } else c.fillText(label, tx, ty, limit);
         };
         const dark = "#192c39",
           light = "#e4eced",
           off = /OFF|TRIP|LOST|ERR|OPEN|FAULT/.test(value);
+        if (safety) {
+          // The contact feedback stays dark until the controller accepts reset.
+          c.fillStyle = "#f8c732";
+          c.fillRect(0, 0, 384, 400);
+          c.textAlign = "center";
+          text(id, 192, 113, 43, dark, 310);
+          c.fillStyle = dark;
+          c.fillRect(20, 128, 344, 43);
+          text(id === "SR-01" ? "E-STOP" : "GUARD", 192, 159, 27);
+          c.textAlign = "left";
+          const live = value !== "Off",
+            input = live && value !== "Tripped";
+          for (const [j, label] of ["PWR", "INPUT", "OUT"].entries()) {
+            const cy = 197 + 36 * j;
+            const on = [live, input, value === "Ready"][j];
+            c.fillStyle = dark;
+            c.fillRect(49, cy - 11, 51, 21);
+            c.fillStyle = on
+              ? "#71f3ad"
+              : live && !input
+                ? "#ff634d"
+                : "#435361";
+            c.fillRect(57, cy - 8, 35, 15);
+            text(label, 127, cy + 8, 22, dark, 226);
+          }
+          c.fillStyle = dark;
+          c.fillRect(20, 290, 344, 42);
+          c.textAlign = "center";
+          text(
+            value === "Reset required" ? "RESET" : value.toUpperCase(),
+            192,
+            320,
+            25,
+            value === "Ready"
+              ? "#71f3ad"
+              : value === "Tripped"
+                ? "#ff9271"
+                : "#fff",
+          );
+          return;
+        }
         c.fillStyle = breaker ? light : dark;
         c.fillRect(0, 0, 384, 400);
-        c.fillStyle = breaker ? dark : id === "SR-01" ? "#f1b938" : "#176e79";
+        c.fillStyle = breaker ? dark : "#176e79";
         c.fillRect(0, 0, 384, 72);
-        text(
-          id,
-          19,
-          53,
-          Math.min(46, (52 * width) / height + 10),
-          id === "SR-01" ? dark : "white",
-        );
+        text(id, 19, 53, Math.min(46, (52 * width) / height + 10), "white");
         if (id === "RIO-01") {
           for (let n = 0; n < 32; n++) {
             const bit = n < 24 ? n : n - 3;
@@ -403,8 +465,9 @@ export function buildCabinet(r: Runtime) {
     p.hose(
       [
         [x, 1.001, -0.048],
-        [x, 0.98, -0.04],
-        [x + 0.015, 0.956, -0.107],
+        [x, 0.988, -0.04],
+        [x + 0.008, 0.985, back + 0.043],
+        [x + 0.015, 0.956, back + 0.032],
       ],
       0.0027,
       0x1d9574,
@@ -419,16 +482,28 @@ export function buildCabinet(r: Runtime) {
       [controlOffset - 0.238, 0.905, -0.035],
     ][k];
     const trough = ductHeights[2];
-    p.hose(
-      [
-        [a, y, z],
-        [a - 0.006, (y + trough) / 2, z + 0.002],
-        [k === 2 ? divider : a - 0.016, trough, -0.115],
-      ],
-      0.003,
-      0x1d9574,
-      2,
-    );
+    const approach = trough + Math.sign(y - trough) * (ductWidth / 2 + 0.006);
+    const lead: Point[] =
+      k === 2
+        ? [
+            [a, y, z],
+            [a, y + 0.024, z],
+            [divider + 0.04, trough, back + 0.039],
+            [divider, trough, back + 0.031],
+          ]
+        : k === 4
+          ? [
+              [-sideDuct, 0.84, back + 0.03],
+              [-sideDuct + 0.039, 0.91, back + 0.038],
+              [-sideDuct + 0.04, 0.953, back + 0.03],
+            ]
+          : [
+              [a, y, z],
+              [a - 0.004, (y + approach) / 2, z + 0.002],
+              [a - 0.009, approach, back + 0.041],
+              [a - 0.016, trough, back + 0.031],
+            ];
+    p.hose(lead, 0.003, 0x1d9574, 2);
   }
   // QS01 is DIN mounted, with its spindle engaging the rear door coupling.
   const [sw, sh, sd] = service.isolatorSize;
@@ -515,8 +590,9 @@ export function buildCabinet(r: Runtime) {
     [
       [-w / 2, 0.7, service.doorPivot[2]],
       [-w / 2 + 0.025, 0.69, 0.174],
-      [-sideDuct, 0.673, 0.085],
-      [-sideDuct, 0.674, -0.117],
+      [-sideDuct + 0.054, 0.625, 0.085],
+      [-sideDuct + 0.05, 0.617, back + 0.04],
+      [-sideDuct, 0.617, back + 0.035],
     ],
     0.009,
     rubber,
@@ -750,6 +826,7 @@ export function buildCabinet(r: Runtime) {
         [a, driveY + driveSize[1] / 2, back + 0.14],
         [a, driveY + 0.17, back + 0.13],
         [a + 0.036, driveY + 0.204 + k * 0.014, back + 0.085],
+        [sideDuct - 0.044, driveY + 0.21 + k * 0.014, back + 0.036],
         [sideDuct, driveY + 0.21 + k * 0.014, back + 0.026],
       ],
       0.004,

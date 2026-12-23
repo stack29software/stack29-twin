@@ -1,8 +1,8 @@
 # Engineering the IC-01 inspection cell
 
-[Cabinet layout](review/engineering/cp01-layout.png) · [OpenPLC cabinet capture](review/engineering/cabinet.png) · [Vision acquisition capture](review/engineering/vision.png) · [Performance results](PERFORMANCE.md)
+[Cabinet layout](review/engineering/cp01-flat-lids.png) · [Rear conduit](review/engineering/cp01-rear.png) · [OpenPLC cabinet capture](review/engineering/cabinet.png) · [Vision acquisition capture](review/engineering/vision.png) · [Performance results](PERFORMANCE.md)
 
-Open the [standalone engineering viewer](http://127.0.0.1:5173/?engineering=electrical) or the [OpenPLC and MQTT viewer](http://127.0.0.1:5173/?controller=openplc&mode=edge&engineering=electrical). In the regular viewer, close the challenge and click the black cabinet handle or select **Engineering views** in the camera menu. Choose a discipline in the engineering sidebar. The × button closes the instruments without resetting the plant. Injected conditions persist until restored or the run is reset.
+Open the [standalone engineering viewer](http://127.0.0.1:5173/?engineering=electrical) or the [OpenPLC and MQTT viewer](http://127.0.0.1:5173/?controller=openplc&mode=edge&engineering=electrical). In the regular viewer, close the challenge and select **Open cabinet** beside the handle, click the black handle or select **Engineering views** in the camera menu. Select the heading to change engineering discipline. The status line identifies the simulated PLC, comparison mode or virtual PLC. Green means ready, amber means connecting and red means offline. **Links** opens the available controller views and the Node-RED editor. Selecting a controller starts a new run in this tab. Node-RED opens separately. The × button closes the instruments without resetting the plant. Injected conditions persist until restored or the run is reset.
 
 ## Try a simulated inspection
 
@@ -12,8 +12,18 @@ Open the [standalone engineering viewer](http://127.0.0.1:5173/?engineering=elec
 4. Choose **PLC I/O**, select PE-01 and watch the amber path turn green on detection. **Field**, **Terminals** and **Modules** show the route at different scales. The signal list also allows selecting an individual field. Select SV-01 to see the commanded direction of the valve. The digital module shows inputs 0–20 and outputs 0–7 in the order defined by [wiring.ts](src/engineering/wiring.ts). See the [register map](infrastructure/openplc/README.md#register-map) for the corresponding data words.
 5. In **Vision**, choose **Missing barcode** and **Queue next defect**. Wait for automatic feed. Watch the camera acquire the pack and check the result ID, processing latency and classification. **Product tracking** shows the track's centre relative to midspan, the predicted braking threshold and the rejection target.
 6. In **Pneumatic**, use **Pusher** and **Show bin** to follow the rejection. Once the cylinder is home and the belt is stopped, choose **Empty bin**. The three-second simulation moves the bin out, hides the removed cartons and returns the bin. The inventory ledger completes the removal once at the end of service.
-7. In **Network**, watch the real exchange count and MQTT publish count when connected. Suspend MQTT for this tab. The controller keeps running. Resume MQTT and verify the count increases. The local editor check probes HTTP reachability every four seconds only while this view is open in edge mode.
+7. In **Network**, watch the real exchange count and MQTT publish count when connected. Suspend MQTT for this tab. The controller keeps running. Resume MQTT and verify the count increases. The local viewer checks Node-RED and the vPLC bridge every four seconds while Network or Links is open.
 8. Use **Mechanical** for inventory, belt speed and estimated motor loading. Click the physical encoder in the scene to trace its signal and inspect its count.
+
+## Simulated safety relays
+
+Open [Safety relays](http://127.0.0.1:5173/?engineering=safetyrelays) or select a yellow module on the top rail. The [close-up](review/engineering/safety-relays.png) shows the control supply, input and output lamps. SR-01 monitors ES01 and SR-02 monitors GS-01. Select **Trace ES01** or **Trace GS-01** for the diagnostic path through the terminals, relay and remote I/O.
+
+1. With playback running, choose **Open guard**. SR-02 trips and SR-01 stays ready. Either relay dropping inhibits drive enable, feed and valve extension. The simulated drive still ramps down.
+2. Choose **Close guard**. The input lamp returns but the output stays open and shows **Reset required**. Try **Press E-stop** and **Release E-stop** to observe both trips together.
+3. With the inputs restored and the belt stopped, select **Acknowledge**, **Reset fault**, then **Start**. Reset alone leaves the line stopped. An unresolved tracking or cylinder fault may still prevent reset.
+
+This training model uses one logical input per device and simulated output contacts. The relay lamps reflect the 10 ms scan and current switch positions. There is no independent hardware feedback, channel discrepancy detection or safety rating.
 
 ## Fault exercises
 
@@ -34,11 +44,11 @@ Use **Fault finding** with the simulated machine. The control logic receives the
 
 ## Scope of the representation
 
-The cell, breaker circuits, protective relay, wiring and clearances are illustrative. No safety function, electrical installation or machine sizing has been validated. The original conveyor axes remain the inventory boundaries. The new rollers and outfeed pack continuation are visual representations of handoff.
+The cell, breaker circuits, protective relays, wiring and clearances are illustrative. No safety function, electrical installation or machine sizing has been validated. The original conveyor axes remain the inventory boundaries. The new rollers and outfeed pack continuation are visual representations of handoff.
 
 The proposed backplate places the control computer, remote I/O, counter and switch together, with separate edge and vision computers and a lighting controller. The actual PLC and broker run in local containers. The standard controller and simulated inspection provider run in the browser. Network port lights and moving paths illustrate logical connectivity. The PLC round trips and publish counts come directly from the live adapters. Physical port traffic and packet contents are not measured. The terminal index and wire numbers are local demonstration assignments. Software events and register values share the underlying links.
 
-CP-01 has a 1,000 mm wide enclosure. The top rail carries QS01 alongside the breakers. XT-01 (sensors), XT-02 (outputs), XT-03 (panel) and the screened encoder lead occupy the left bay. VFD-01 mounts on the backplate in the right bay. XP-01 takes incoming power and the motor lead runs directly to its own gland and floor route. The door loom and protective bond meet the fixed wiring at the hinge.
+CP-01 has a 1,000 mm wide enclosure. The top rail carries QS01 alongside the breakers. XT-01 (sensors), XT-02 (outputs), XT-03 (panel) and the screened encoder lead occupy the left bay. VFD-01 mounts on the backplate in the right bay. XP-01 takes incoming power and the motor lead runs directly to its own gland and floor route. The door loom and protective bond meet the fixed wiring at the hinge. The internal trunking has flat covers. Four field cables share one flexible steel conduit between the rear plinth and floor trunking.
 
 The model illustrates separation and access. Routes inside ducts, the plinth and the machine tray are schematic. The device envelopes and spacing are illustrative. A physical panel needs equipment-specific clearance, cooling, cable support, screening, protective bonding, fault protection and door interlock checks.
 

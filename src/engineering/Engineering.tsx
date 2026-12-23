@@ -5,7 +5,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import type { Runtime, View } from "../runtime";
+import { controllerLabel, type Runtime, type View } from "../runtime";
 import { disposeModel } from "../model/studio";
 import { buildCabinet } from "./cabinet";
 import { traces } from "./traces";
@@ -32,6 +32,7 @@ const focus: Record<Mode, View> = {
   Vision: "Vision station",
   "Product tracking": "Overview",
   "Fault finding": "Cabinet interior",
+  "Safety relays": "Safety relays",
 };
 const portNames = [
   "IPC-01 · Controller",
@@ -152,13 +153,17 @@ export default function Engineering({
   const [wire, select] = useState<Wire>(wires[0]);
   const [notice, say] = useState("");
   const [ready, setReady] = useState(false);
-  const [editor, setEditor] = useState("Checking");
+  const [linksOpen, setLinksOpen] = useState(false);
+  const [services, setServices] = useState<{
+    editorPort: number | null;
+    plcReady: boolean;
+  }>();
   const [failure, setFailure] = useState<Defect>("Missing barcode");
   const [confirm, setConfirm] = useState(false);
   const [, paint] = useState(0);
   const list = useRef<HTMLDivElement>(null);
   const s = r.sim,
-    { mechanical: m, inputs: i, outputs: o } = s.state,
+    { mechanical: m, inputs: i } = s.state,
     svc = s.services,
     a = s.station;
   const cameraOnline = i.QS01_Power && !svc.visionTrip && svc.cameraConnected;
@@ -175,6 +180,7 @@ export default function Engineering({
     r.doorOpen = [
       "Cabinet interior",
       "Drive keypad",
+      "Safety relays",
       "I/O rack",
       "Vision hardware",
     ].includes(name);
@@ -233,6 +239,7 @@ export default function Engineering({
   useEffect(() => {
     if (!ready) return;
     setConfirm(false);
+    setLinksOpen(false);
     say("");
     list.current?.scrollTo(0, 0);
     r.beams = mode === "PLC I/O";
@@ -278,19 +285,34 @@ export default function Engineering({
       disposeModel(overlay.group);
     };
   }, [r, ready, mode, wire, r.doorOpen]);
+  const localViewer =
+    ["127.0.0.1", "localhost", "[::1]"].includes(location.hostname) &&
+    location.protocol === "http:";
+  const checkServices = localViewer && (linksOpen || mode === "Network");
   useEffect(() => {
-    if (mode !== "Network" || !r.toggleMqtt) return;
+    if (!checkServices) return;
     let alive = true;
+    setServices(undefined);
     async function check() {
       try {
         const result = await fetch("/__monitor", {
           method: "POST",
           signal: AbortSignal.timeout(2000),
         });
+        if (!result.ok) throw Error();
+        const { editorPort, plcReady } = await result.json();
         if (alive)
-          setEditor(result.status === 204 ? "Reachable" : "Unavailable");
+          setServices({
+            editorPort:
+              Number.isInteger(editorPort) &&
+              editorPort > 0 &&
+              editorPort <= 65535
+                ? editorPort
+                : null,
+            plcReady: plcReady === true,
+          });
       } catch {
-        if (alive) setEditor("Unavailable");
+        if (alive) setServices({ editorPort: null, plcReady: false });
       }
     }
     void check();
@@ -299,7 +321,7 @@ export default function Engineering({
       alive = false;
       clearInterval(id);
     };
-  }, [mode, !!r.toggleMqtt]);
+  }, [checkServices]);
   useEffect(() => {
     if (mode === "Network" || mode === "Electrical") r.refresh();
   }, [mqtt?.state, plc?.state, mode, r]);
@@ -321,7 +343,10 @@ export default function Engineering({
         setMode("Network");
       else if (id === "VIS-01" || id === "LT-01" || id === "CAM-01")
         setMode("Vision");
-      else if (id.startsWith("QF") || id === "SR-01") setMode("Fault finding");
+      else if (id === "SR-01" || id === "SR-02") {
+        if (mode === "Safety relays") panel("Safety relays");
+        else setMode("Safety relays");
+      } else if (id.startsWith("QF")) setMode("Fault finding");
       else if (id.startsWith("XT-")) {
         const first = wires.find((w) => w.bank === id.slice(0, 5));
         if (first) select(first);
@@ -406,7 +431,9 @@ export default function Engineering({
       <Line title="PS-01 · 4 bar threshold">
         {a.pressure ? "Available" : "Low"}
       </Line>
-      <Line title="SV-01 valve">{o.SV01_Extend ? "Extend" : "Return"}</Line>
+      <Line title="SV-01 valve">
+        {s.appliedOutputs.SV01_Extend ? "Extend" : "Return"}
+      </Line>
       <Line title="CY-01 travel">
         {(a.fraction * d.cy.stroke * 1000).toFixed(1)} mm
       </Line>
@@ -479,11 +506,13 @@ export default function Engineering({
       </div>
     </>
   );
-  const controller = s.external
-    ? "OpenPLC"
-    : s.execution === "shadow"
-      ? "TypeScript · Shadow"
-      : "TypeScript";
+  const controller = controllerLabel(s.execution, plc?.state);
+  const linkState =
+    s.execution === "local" ? "Online" : (plc?.state ?? "Connecting");
+  const editorUrl = services?.editorPort
+    ? "http://127.0.0.1:" + services.editorPort + "/"
+    : null;
+  const edgeQuery = r.toggleMqtt ? "&mode=edge" : "";
   const resetRun = () => {
     if (confirm) {
       r.reset();
@@ -493,6 +522,25 @@ export default function Engineering({
   };
   const statusEvent = s.history.alarms.events.find(
     (e) => e.returned === null && e.acknowledged === null,
+  );
+  const relaySummary = (
+    <>
+      <Line title="SR-01 · Emergency stop">{s.relayStatus("SR-01")}</Line>
+      <Line title="SR-02 · Guard">{s.relayStatus("SR-02")}</Line>
+      <button className="wide" onClick={() => setMode("Safety relays")}>
+        Inspect safety relays
+      </button>
+    </>
+  );
+  const coils = (
+    <>
+      <Line title="KA-01 · Motor enable">
+        {format(s.appliedOutputs.Drive_Enable)}
+      </Line>
+      <Line title="KA-02 · Valve coil">
+        {format(s.appliedOutputs.SV01_Extend)}
+      </Line>
+    </>
   );
   const alarms = (
     <>
@@ -533,29 +581,95 @@ export default function Engineering({
       <div className="benchHead">
         <div>
           <small>IC-01 / ENGINEERING</small>
-          <strong>
-            {controller}
-            {s.external ? " · " + (plc?.state ?? "Connecting") : ""}
-          </strong>
+          <div className="selectMode">
+            <h2>
+              {mode}
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+              >
+                <path
+                  d="m6 9 6 6 6-6"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                />
+              </svg>
+            </h2>
+            <select
+              aria-label="Engineering view"
+              value={mode}
+              onChange={(e) => setMode(e.target.value as Mode)}
+            >
+              {modes.map((name, index) => (
+                <option key={name} value={name}>
+                  0{index + 1}　{name}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
-        <button onClick={close} aria-label="Close engineering">
+        <button
+          className="benchClose"
+          onClick={close}
+          aria-label="Close engineering"
+        >
           ×
         </button>
-      </div>
-      <div className="selectMode">
-        <select
-          aria-label="Engineering view"
-          value={mode}
-          onChange={(e) => setMode(e.target.value as Mode)}
-        >
-          {modes.map((name, index) => (
-            <option key={name} value={name}>
-              0{index + 1}　{name}
-            </option>
-          ))}
-        </select>
+        <div className="controllerLine">
+          <span role="status" data-state={linkState}>
+            {controller}
+          </span>
+          <button
+            aria-expanded={linksOpen}
+            aria-controls="viewer-links"
+            onClick={() => {
+              setLinksOpen(!linksOpen);
+              list.current?.scrollTo(0, 0);
+            }}
+          >
+            Links <span aria-hidden="true">{linksOpen ? "−" : "+"}</span>
+          </button>
+        </div>
       </div>
       <div className="benchBody" ref={list}>
+        <nav id="viewer-links" aria-label="Viewer links" hidden={!linksOpen}>
+          <p>Controller links start a new run in this tab.</p>
+          <a href="?debug=1">Simulated PLC</a>
+          {localViewer &&
+            (!services ? (
+              <p>Checking local services…</p>
+            ) : (
+              <>
+                {services.plcReady ? (
+                  <>
+                    <a href={"?controller=openplc&debug=1" + edgeQuery}>
+                      Virtual PLC
+                    </a>
+                    <a
+                      href={"?controller=openplc&shadow=1&debug=1" + edgeQuery}
+                    >
+                      Simulated PLC · Comparison
+                    </a>
+                    <a href={"?controller=openplc&empty=1&debug=1" + edgeQuery}>
+                      Virtual PLC · Empty belt
+                    </a>
+                  </>
+                ) : (
+                  <p>Virtual PLC unavailable</p>
+                )}
+                {editorUrl ? (
+                  <a href={editorUrl} target="_blank" rel="noopener noreferrer">
+                    Node-RED editor ↗
+                  </a>
+                ) : (
+                  <p>Node-RED unavailable</p>
+                )}
+              </>
+            ))}
+        </nav>
         {fault && (
           <div className="banner" role="alert">
             {fault}
@@ -600,13 +714,8 @@ export default function Engineering({
             <Line title="PSU-01 · Control bus">
               {i.QS01_Power ? "24 V DC" : "Off"}
             </Line>
-            <Line title="SR-01 · Simulated interlock">
-              {i.QS01_Power && !i.ES01_Latched && a.guardClosed
-                ? "Closed"
-                : "Open"}
-            </Line>
-            <Line title="KA-01 · Motor enable">{format(o.Drive_Enable)}</Line>
-            <Line title="KA-02 · Valve coil">{format(o.SV01_Extend)}</Line>
+            {relaySummary}
+            {coils}
             <div className="keys">
               <button onClick={() => act(() => s.panel("QS01"))}>
                 QS01 · {i.QS01_Power ? "Isolate" : "Energise"}
@@ -619,6 +728,83 @@ export default function Engineering({
               Illustrative low-voltage controls and drive estimates. The cabinet
               is a virtual cutaway for inspection.
             </p>
+          </>
+        )}
+        {mode === "Safety relays" && (
+          <>
+            <h3>CP-01 · Simulated safety circuit</h3>
+            <div className="keys">
+              <button onClick={() => setMode("Electrical")}>Cabinet</button>
+              <button onClick={() => setMode("Fault finding")}>
+                Fault finding
+              </button>
+            </div>
+            <Line title="Control supply">
+              {i.QS01_Power ? "24 V DC" : "Off"}
+            </Line>
+            {(["SR-01", "SR-02"] as const).map((id) => {
+              const stop = id === "SR-01",
+                ok = stop ? !i.ES01_Latched : a.guardClosed;
+              const status = s.relayStatus(id);
+              const input = wires.find((w) => w.relay === id)!;
+              return (
+                <section key={id} className="safetyRelay" data-state={status}>
+                  <Line title={id + (stop ? " · E-stop" : " · Guard")}>
+                    {status}
+                  </Line>
+                  <Line title={input.device + " · Input"}>
+                    {stop
+                      ? ok
+                        ? "Released"
+                        : "Latched"
+                      : ok
+                        ? "Closed"
+                        : "Open"}
+                  </Line>
+                  <Line title="Output contact">
+                    {status === "Ready" ? "Closed" : "Open"}
+                  </Line>
+                  <div className="keys">
+                    <button
+                      onClick={() =>
+                        act(() => {
+                          if (stop) return s.panel("ES01");
+                          a.guardClosed = !a.guardClosed;
+                        })
+                      }
+                    >
+                      {stop
+                        ? ok
+                          ? "Press E-stop"
+                          : "Release E-stop"
+                        : ok
+                          ? "Open guard"
+                          : "Close guard"}
+                    </button>
+                    <button
+                      onClick={() => {
+                        select(input);
+                        setMode("PLC I/O");
+                      }}
+                    >
+                      Trace {input.device}
+                    </button>
+                  </div>
+                </section>
+              );
+            })}
+            <Line title="Motion permission">
+              {s.motionPermitted ? "Enabled" : "Inhibited"}
+            </Line>
+            {coils}
+            <p>
+              {!i.QS01_Power
+                ? "Restore the control supply in Fault finding."
+                : !s.motionPermitted
+                  ? "Release the E-stop and close the guard. At standstill, acknowledge the alarm and reset the fault. Start separately."
+                  : "Both relay contacts are closed. The controller still commands the drive and valve."}
+            </p>
+            {alarms}
           </>
         )}
         {mode === "Pneumatic" && (
@@ -651,6 +837,11 @@ export default function Engineering({
               </strong>
             </div>
             <code>{wire.key}</code>
+            {wire.relay && (
+              <Line title={wire.relay + " · Relay feedback"}>
+                {s.relayStatus(wire.relay)}
+              </Line>
+            )}
             <ol className="path">
               {route(wire, s.external).map((node, k) => (
                 <li key={k}>{node}</li>
@@ -726,16 +917,26 @@ export default function Engineering({
               {r.mqttSuspended ? "Suspended" : (mqtt?.state ?? "Disabled")}
             </Line>
             <Line title="Messages published">{mqtt?.published ?? 0}</Line>
+            {localViewer && (
+              <Line title="Node-RED editor">
+                {editorUrl ? (
+                  <a target="_blank" rel="noopener noreferrer" href={editorUrl}>
+                    Reachable
+                  </a>
+                ) : services ? (
+                  "Unavailable"
+                ) : (
+                  "Checking"
+                )}
+              </Line>
+            )}
             {r.toggleMqtt && (
-              <>
-                <Line title="Node-RED editor">{editor}</Line>
-                <button
-                  className="wide"
-                  onClick={() => act(() => r.toggleMqtt?.())}
-                >
-                  {r.mqttSuspended ? "Resume MQTT" : "Suspend MQTT"}
-                </button>
-              </>
+              <button
+                className="wide"
+                onClick={() => act(() => r.toggleMqtt?.())}
+              >
+                {r.mqttSuspended ? "Resume MQTT" : "Suspend MQTT"}
+              </button>
             )}
             <p>
               Port LEDs illustrate the proposed hardware. Exchange and publish
@@ -848,6 +1049,7 @@ export default function Engineering({
             )}
             {breaker("driveTrip", "QF-02 · Motor drive")}
             {breaker("visionTrip", "QF-03 · Vision power")}
+            {relaySummary}
             {switches("ES01 · Emergency stop", i.ES01_Latched, () =>
               s.panel("ES01"),
             )}
@@ -916,7 +1118,7 @@ export default function Engineering({
             disabled={
               !!fault ||
               !i.SA01_Auto ||
-              !i.QS01_Power ||
+              !s.motionPermitted ||
               (s.external && plc?.state !== "Online")
             }
             onClick={() => act(() => r.operator.send({ type: "start" }))}

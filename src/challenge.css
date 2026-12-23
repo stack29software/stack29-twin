@@ -210,6 +210,12 @@
     top: calc(var(--gap) + 120px);
   }
 }
+@media (orientation: landscape) {
+  .twin .viewport[data-view="Control cabinet"] .challenge {
+    inset: auto auto max(var(--gap), env(safe-area-inset-bottom)) max(var(--gap), env(safe-area-inset-left));
+    margin: 0;
+  }
+}
 @media (max-width: 720px) and (orientation: portrait) {
   .twin .challenge {
     inset-inline: max(var(--gap), env(safe-area-inset-left)) auto;

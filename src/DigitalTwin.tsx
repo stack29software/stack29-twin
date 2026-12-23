@@ -13,6 +13,7 @@ import {
 } from "react";
 
 import { Canvas } from "@react-three/fiber";
+import { PanelTargets } from "./PanelFace";
 import { Scene, type Navigation } from "./Scene";
 import { dimensions, presets, type Quality } from "./config";
 import stack29Logo from "./assets/stack29-primary.svg";
@@ -21,6 +22,7 @@ import "./style.css";
 
 const paths = {
   screen: "M3 4h18v13H3zM8 21h8M12 17v4M7 13V9m4 4v-3m4 3V7",
+  cabinet: "M4 2h16v20H4zM7 5h10v5H7zM16 13v4M8 14h3",
   settings:
     "M3 7h4m4 0h10M3 17h10m4 0h4 M11 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0 M17 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0",
   down: "m6 9 6 6 6-6",
@@ -137,16 +139,18 @@ export function DigitalTwin() {
   const [panel, setPanel] = useState<"quality" | "help" | "views" | null>(null);
   const [activeView, setActiveView] = useState<View | "Free orbit">("Overview");
   const viewButton = useRef<HTMLButtonElement>(null);
+  const screenTarget = useRef<HTMLDivElement>(null);
+  const doorTarget = useRef<HTMLDivElement>(null);
   const [stats, setStats] = useState<HTMLElement | null>(null);
   const [exploring, setExploring] = useState(false);
   const [full, setFull] = useState(false);
   const [lost, setLost] = useState(false);
   const [hmi, setHmi] = useState<"closed" | "travel" | "open">("closed");
-  const returnToViewButton = useRef(false);
+  const returnFocusTo = useRef<HTMLButtonElement | null>(null);
   useEffect(() => {
-    if (hmi === "closed" && returnToViewButton.current) {
-      returnToViewButton.current = false;
-      viewButton.current?.focus();
+    if (hmi === "closed" && returnFocusTo.current) {
+      returnFocusTo.current.focus();
+      returnFocusTo.current = null;
     }
   }, [hmi]);
   const wasExploring = useRef(false);
@@ -172,7 +176,10 @@ export function DigitalTwin() {
   function open() {
     inspect(false);
   }
-  function inspect(showRecipes: boolean, returnFocus = false) {
+  function inspect(
+    showRecipes: boolean,
+    returnFocus: HTMLButtonElement | null = null,
+  ) {
     runtime.doorOpen = false;
     runtime.refresh();
     if (!runtime.sim.state.inputs.QS01_Power) {
@@ -180,7 +187,7 @@ export function DigitalTwin() {
       return;
     }
     if (hmi !== "closed") return;
-    returnToViewButton.current = returnFocus;
+    returnFocusTo.current = returnFocus;
     setRecipes(showRecipes);
     wasExploring.current = exploring && !runtime.sample;
     if (runtime.sample) selectView("Overview");
@@ -259,7 +266,7 @@ export function DigitalTwin() {
       }
       ref={container}
     >
-      <div className="viewport" inert={hmi !== "closed"}>
+      <div className="viewport" data-view={activeView} inert={hmi !== "closed"}>
         <WebGLBoundary>
           <Canvas
             flat
@@ -291,8 +298,35 @@ export function DigitalTwin() {
               nav={nav}
               stats={stats}
             />
+            <PanelTargets
+              runtime={runtime}
+              screen={screenTarget}
+              door={doorTarget}
+            />
           </Canvas>
         </WebGLBoundary>
+        <div
+          hidden={
+            !!panel ||
+            lost ||
+            hmi !== "closed" ||
+            engineering !== null ||
+            !["Overview", "Control cabinet", "Free orbit"].includes(activeView)
+          }
+        >
+          <div className="panelTarget" ref={screenTarget} hidden>
+            <button onClick={(e) => inspect(false, e.currentTarget)}>
+              <Icon name="screen" />
+              Open HMI
+            </button>
+          </div>
+          <div className="panelTarget" ref={doorTarget} hidden>
+            <button onClick={enterEngineering}>
+              <Icon name="cabinet" />
+              Open cabinet
+            </button>
+          </div>
+        </div>
         {lost && (
           <section className="fallback" role="alert">
             Graphics context lost.{" "}
@@ -376,7 +410,7 @@ export function DigitalTwin() {
                   className="hmiChoice"
                   onClick={() => {
                     viewButton.current?.focus();
-                    inspect(false, true);
+                    inspect(false, viewButton.current);
                   }}
                 >
                   Open HMI

@@ -130,6 +130,34 @@ function initial(
 
 export class Simulation {
   services = new Services();
+  relayStatus(id: "SR-01" | "SR-02") {
+    return this.services.relays.status(
+      id,
+      this.state.inputs,
+      this.station.guardClosed,
+    );
+  }
+  get motionPermitted() {
+    return (
+      this.relayStatus("SR-01") === "Ready" &&
+      this.relayStatus("SR-02") === "Ready"
+    );
+  }
+  // Keep the requested process image intact for PLC diagnostics. The simulated
+  // contacts also inhibit an in-flight reply if the guard or E-stop has changed.
+  get appliedOutputs() {
+    const o = this.state.outputs;
+    return this.motionPermitted
+      ? o
+      : {
+          ...o,
+          Drive_Enable: false,
+          Drive_SpeedReference: 0,
+          Feed_Enable: false,
+          Feed_Once: false,
+          SV01_Extend: false,
+        };
+  }
   tripCircuit(
     circuit: "controlTrip" | "driveTrip" | "visionTrip",
     trip: boolean,
@@ -619,6 +647,10 @@ export class Simulation {
     )
       this.requests.command = "drain";
     this.station.publish(s.inputs);
+    this.services.relays.sample(
+      s.inputs,
+      !!this.sequence.fault && this.sequence.acknowledged,
+    );
   }
   // A request is consumed once when its image is sent. Edits made while awaiting
   // the reply remain queued for the next transaction.
@@ -687,12 +719,22 @@ export class Simulation {
       this.staged = undefined;
       this.applyRecipe(variant, settings);
     }
-    const runningPortion = advanceDrive(d, m, s.outputs);
+    this.services.relays.afterScan(
+      !this.sequence.fault &&
+        !this.sequence.enabled &&
+        !m.running &&
+        !s.outputs.Drive_Enable &&
+        !s.outputs.SV01_Extend &&
+        !s.outputs.Feed_Enable &&
+        !s.outputs.Feed_Once,
+    );
+    const applied = this.appliedOutputs;
+    const runningPortion = advanceDrive(d, m, applied);
     this.services.advance(d, m, s.products.length);
     s.time = ++this.tick * d.stepSeconds;
     this.encoder.update(m.returnAngle, d.stepSeconds);
     this.feeder.advance(m.travel);
-    this.station.advance(s.outputs.SV01_Extend, s.products, s.time, m.running);
+    this.station.advance(applied.SV01_Extend, s.products, s.time, m.running);
     this.station.publish(s.inputs);
     // Sample before removing exited products to catch complete crossings.
     for (let i = 0; i < s.sensors.length; i++)
@@ -732,7 +774,7 @@ export class Simulation {
       const request = this.tracking.sample(
         i,
         s.time,
-        s.outputs.Drive_SpeedReference,
+        applied.Drive_SpeedReference,
         d.maxSpeed / d.accelerationSeconds,
       );
       this.capture(request);
@@ -748,13 +790,13 @@ export class Simulation {
       this.station,
       this.sequence,
       s.inputs,
-      s.outputs,
+      applied,
       result?.correlationId === 0 ? undefined : result,
     );
     this.comparison?.update(this.tracking, s.products, s.time);
     this.feeder.discharge(s.time);
-    if (s.outputs.Feed_Enable || s.outputs.Feed_Once)
-      this.feeder.feed(s.time, m.travel, m.speed, s.outputs.Feed_Once);
+    if (applied.Feed_Enable || applied.Feed_Once)
+      this.feeder.feed(s.time, m.travel, m.speed, applied.Feed_Once);
     this.publishCounts();
     s.inputs.Drive_ActualSpeed = m.speed;
     s.inputs.Drive_Running = m.running;
@@ -767,7 +809,7 @@ export class Simulation {
       this.tracking,
       this.sequence,
       result,
-      s.outputs.SV01_Extend ? d.cy.extendSeconds : -d.cy.retractSeconds,
+      applied.SV01_Extend ? d.cy.extendSeconds : -d.cy.retractSeconds,
     );
     this.onUpdate?.("scan");
   }

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { Runtime } from "../runtime";
+import { controllerLabel, type Runtime } from "../runtime";
 import { attach, type LinkStatus } from "./link";
 import "./plc.css";
 export default function PlcStatus({ runtime }: { runtime: Runtime }) {
@@ -14,18 +14,12 @@ export default function PlcStatus({ runtime }: { runtime: Runtime }) {
     [runtime],
   );
   const s = runtime.sim;
-  const label =
-    s.execution === "shadow"
-      ? "Shadow"
-      : s.execution === "commissioning"
-        ? "Empty belt"
-        : "Control";
   const online = status?.state === "Online";
   return (
     <aside className="plc">
       <div className="surface plcBar">
         <button aria-expanded={open} onClick={() => toggle(!open)}>
-          OpenPLC · {label} · {status?.state ?? "Connecting"}
+          {controllerLabel(s.execution, status?.state)}
         </button>
         {online && s.external && (
           <button
@@ -45,9 +39,9 @@ export default function PlcStatus({ runtime }: { runtime: Runtime }) {
           <strong>
             {s.external
               ? online
-                ? "OpenPLC controls IC-01"
+                ? "Virtual PLC controls IC-01"
                 : "IC-01 control unavailable"
-              : "TypeScript controls IC-01"}
+              : "Simulated PLC controls IC-01"}
           </strong>
           {online && (
             <p>

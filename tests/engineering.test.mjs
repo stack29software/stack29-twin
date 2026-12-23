@@ -72,6 +72,21 @@ test("cabinet devices fit their rails and stay clear of the closed door", () => 
     edge = x + half;
   }
 });
+test("the field conduit meets the plinth and floor trunking with clearance for both fittings", () => {
+  const { service, cabinet, enclosure, cabinetAngle } = machine;
+  const { start, end, radius, floorTurnZ } = service.fieldConduit;
+  const x = start[0] - enclosure[0],
+    z = start[2] - enclosure[2];
+  const localX = x * Math.cos(cabinetAngle) - z * Math.sin(cabinetAngle);
+  const localZ = x * Math.sin(cabinetAngle) + z * Math.cos(cabinetAngle);
+  assert.ok(Math.abs(localX - service.encoderX) < 1e-8);
+  assert.ok(Math.abs(localZ + cabinet[2] / 2 - 0.012) < 1e-8);
+  assert.ok(Math.abs(end[2] - floorTurnZ - 0.0675) < 1e-8);
+  const gland = radius + 0.009;
+  assert.ok(start[1] > gland && start[1] + gland < 0.11);
+  assert.ok(end[1] > gland && end[1] + gland < 0.036 + 0.067 / 2);
+  assert.ok(localX + gland < service.divider);
+});
 test("signal addresses and terminal routes match the process image", () => {
   const s = new Simulation();
   for (const [n, key] of inputBits.entries()) {
@@ -134,6 +149,75 @@ test("signal addresses and terminal routes match the process image", () => {
     )[0],
     "OpenPLC",
   );
+});
+test("safety contacts latch independently and require accepted reset followed by start", () => {
+  const s = new Simulation();
+  const contacts = () => [s.relayStatus("SR-01"), s.relayStatus("SR-02")];
+  assert.deepEqual(contacts(), ["Ready", "Ready"]);
+  s.panel("ES01");
+  assert.deepEqual(contacts(), ["Tripped", "Ready"]);
+  assert.equal(s.appliedOutputs.Drive_Enable, false);
+  s.runFor(2);
+  assert.equal(s.sequence.fault, "Emergency stop latched");
+  s.station.guardClosed = false;
+  s.runFor(0.02);
+  assert.deepEqual(contacts(), ["Tripped", "Tripped"]);
+  s.panel("ES01");
+  s.runFor(0.02);
+  s.command("acknowledgeFault");
+  s.runFor(0.02);
+  s.command("resetFault");
+  s.runFor(0.02);
+  assert.deepEqual(contacts(), ["Reset required", "Tripped"]);
+  s.station.guardClosed = true;
+  s.runFor(0.02);
+  assert.deepEqual(contacts(), ["Reset required", "Reset required"]);
+  s.command("start");
+  s.runFor(0.02);
+  assert.equal(s.motionPermitted, false);
+  s.command("resetFault");
+  s.runFor(0.02);
+  assert.deepEqual(contacts(), ["Ready", "Ready"]);
+  assert.equal(s.state.mechanical.running, false);
+  s.command("start");
+  s.runFor(0.1);
+  assert.equal(s.state.mechanical.running, true);
+  s.tripCircuit("controlTrip", true);
+  s.runFor(0.02);
+  assert.deepEqual(contacts(), ["Off", "Off"]);
+  s.tripCircuit("controlTrip", false);
+  s.panel("QS01");
+  assert.deepEqual(contacts(), ["Reset required", "Reset required"]);
+  s.reset();
+  assert.deepEqual(contacts(), ["Ready", "Ready"]);
+});
+test("guard trip stays dropped after closing, even if reset is pressed before acknowledgement", () => {
+  const s = new Simulation();
+  s.station.guardClosed = false;
+  s.runFor(2);
+  assert.equal(s.relayStatus("SR-01"), "Ready");
+  assert.equal(s.relayStatus("SR-02"), "Tripped");
+  s.station.guardClosed = true;
+  s.panel("SB03");
+  s.runFor(0.2);
+  assert.equal(s.relayStatus("SR-02"), "Reset required");
+  assert.equal(s.appliedOutputs.Feed_Enable, false);
+  s.command("acknowledgeFault");
+  s.runFor(0.02);
+  s.panel("SB03");
+  s.runFor(0.02);
+  assert.equal(s.motionPermitted, true);
+  assert.equal(s.state.mechanical.running, false);
+  for (const [key, id] of [
+    ["ES01_Latched", "SR-01"],
+    ["GS01_GuardClosed", "SR-02"],
+  ]) {
+    const wire = wires.find((w) => w.key === key);
+    for (const external of [false, true]) {
+      const path = route(wire, external);
+      assert.equal(path[path.indexOf("RIO-01") - 1], id);
+    }
+  }
 });
 test("drive and control trips inhibit motion and need deliberate restoration", () => {
   const s = new Simulation();

@@ -1,4 +1,5 @@
-import { machine as d } from "../config";
+import { CubicBezierCurve3, TubeGeometry, Vector3 } from "three";
+import { machine as d, type Point } from "../config";
 import {
   Parts,
   type Palette,
@@ -10,6 +11,52 @@ import {
   texture,
 } from "./parts";
 
+// One corrugated steel sleeve for the four field cables. Merge the ribs
+// and compression fittings into the existing static metal batch.
+function fieldConduit(rack: Parts) {
+  const { start, end, radius, ribPitch } = d.service.fieldConduit;
+  const angle = d.cabinetAngle;
+  const from = new Vector3(...start),
+    to = new Vector3(...end);
+  const normal = new Vector3(-Math.sin(angle), 0, -Math.cos(angle));
+  const curve = new CubicBezierCurve3(
+    from,
+    from.clone().addScaledVector(normal, 0.1),
+    to.clone().add(new Vector3(0, 0, 0.1)),
+    to,
+  );
+  const rings = Math.round(curve.getLength() / ribPitch) * 4,
+    sides = 14;
+  const tube = new TubeGeometry(curve, rings, radius, sides, false);
+  const { position, normal: radial } = tube.attributes;
+  const v = new Vector3(),
+    n = new Vector3();
+  for (let i = 0; i < position.count; i++) {
+    const phase = Math.floor(i / (sides + 1)) / 4 - (i % (sides + 1)) / sides;
+    const inset = 0.0011 * (Math.cos(2 * Math.PI * phase) - 1);
+    v.fromBufferAttribute(position, i).addScaledVector(
+      n.fromBufferAttribute(radial, i),
+      inset,
+    );
+    position.setXYZ(i, v.x, v.y, v.z);
+  }
+  tube.computeVertexNormals();
+  rack.add(tube, [0, 0, 0], aluminium, "alloy");
+  for (const [origin, direction, yaw] of [
+    [from, normal, angle],
+    [to, new Vector3(0, 0, 1), 0],
+  ] as const) {
+    const axis: Point = [Math.PI / 2, 0, -yaw];
+    const at = (distance: number): Point =>
+      origin.clone().addScaledVector(direction, distance).toArray();
+    rack.cylinder(at(0.002), radius + 0.009, 0.005, rubber, axis, "rubber");
+    rack.cylinder(at(0.01), radius + 0.009, 0.013, steel, axis, "alloy", 6);
+    rack.cylinder(at(0.023), radius + 0.002, 0.015, aluminium, axis);
+    rack.cylinder(at(0.034), radius + 0.007, 0.012, steel, axis, "alloy", 6);
+    rack.cylinder(at(0.042), radius + 0.001, 0.005, slot, axis);
+  }
+}
+
 // Cabinet exit, protected crossing, labelled M12 field box and transfer stations.
 export function field(m: Palette) {
   const [x, y, z] = d.service.junction;
@@ -20,16 +67,12 @@ export function field(m: Palette) {
   const angle = d.cabinetAngle;
   // The field bundle exits the plinth on the control side. A separate
   // covered run carries the motor cable to the conveyor.
-  const exitX =
-    cx +
-    Math.cos(angle) * d.service.encoderX -
-    (Math.sin(angle) * d.cabinet[2]) / 2;
-  const exitZ =
-    cz -
-    Math.sin(angle) * d.service.encoderX -
-    (Math.cos(angle) * d.cabinet[2]) / 2;
+  const {
+    end: [exitX],
+    floorTurnZ: turnZ,
+  } = d.service.fieldConduit;
   const column = x - 0.18;
-  const turnZ = exitZ - 0.31;
+  fieldConduit(rack);
   rack.box(
     [(column + exitX) / 2, 0.036, turnZ],
     [column - exitX + 0.13, 0.067, 0.135],
@@ -58,26 +101,6 @@ export function field(m: Palette) {
   rack.box([column, y / 2, z + 0.035], [0.093, y, 0.006], slot);
   for (const [index, color] of [green, 0xff8c23, 0xb2cf46, rubber].entries()) {
     const o = (index - 1.5) * 0.027;
-    rack.cylinder(
-      [exitX + o, 0.078, exitZ],
-      0.012,
-      0.025,
-      steel,
-      front,
-      "alloy",
-      6,
-    );
-    rack.hose(
-      [
-        [exitX + o, 0.078, exitZ],
-        [exitX + o, 0.06, exitZ - 0.07],
-        [exitX + o, 0.042, turnZ + 0.09],
-        [exitX + o, 0.043, turnZ],
-      ],
-      0.007,
-      color,
-      2,
-    );
     rack.hose(
       [
         [column + o, y - 0.12, z + 0.036],

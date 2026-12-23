@@ -46,6 +46,70 @@ try {
   );
   assert.deepEqual(axes[0], axes[1]);
   assert.deepEqual(axes[0], axes[2]);
+  assert.equal(await p.locator(".benchHead h2").textContent(), "Electrical");
+  assert.equal(
+    await p.locator(".controllerLine [role=status]").textContent(),
+    connected ? "Virtual PLC · Online" : "Simulated PLC",
+  );
+  const links = button("Links");
+  const shortcuts = p.getByRole("navigation", { name: "Viewer links" });
+  await links.click();
+  assert.equal(
+    await shortcuts
+      .getByRole("link", { name: "Simulated PLC", exact: true })
+      .getAttribute("href"),
+    "?debug=1",
+  );
+  if (connected) {
+    const virtual = shortcuts.getByRole("link", {
+      name: "Virtual PLC",
+      exact: true,
+    });
+    assert.equal(
+      await virtual.getAttribute("href"),
+      "?controller=openplc&debug=1&mode=edge",
+    );
+    assert.match(
+      await shortcuts
+        .getByRole("link", { name: /Node-RED/ })
+        .getAttribute("href"),
+      /^http:\/\/127\.0\.0\.1:\d+\/$/,
+    );
+  }
+  await links.click();
+  assert.equal(await shortcuts.isVisible(), false);
+  await button("Inspect safety relays").click();
+  await wait(() => window.twinReview.view === "Safety relays");
+  assert.equal(await p.locator(".benchHead h2").textContent(), "Safety relays");
+  assert.equal(await p.locator('.safetyRelay[data-state="Ready"]').count(), 2);
+  const sr01 = p.locator(".safetyRelay").first();
+  await button("Press E-stop").click();
+  await wait(
+    () => window.twinReview.sim.sequence.fault === "Emergency stop latched",
+  );
+  await sr01.getByText("Tripped").waitFor();
+  await button("Release E-stop").click();
+  await sr01.getByText("Reset required").waitFor();
+  await wait(() => !window.twinReview.sim.state.mechanical.running);
+  await button("Acknowledge").click();
+  await wait(() => window.twinReview.sim.sequence.acknowledged);
+  await button("Reset fault").click();
+  await sr01.getByText("Ready").waitFor();
+  assert.equal(
+    await p.evaluate(() => window.twinReview.sim.state.mechanical.running),
+    false,
+  );
+  await p
+    .locator(".benchFoot")
+    .getByRole("button", { name: "Start", exact: true })
+    .click();
+  await wait(() => window.twinReview.sim.state.mechanical.speed > 0.05);
+  await button("Trace GS-01").click();
+  await p.locator(".path").getByText("SR-02").waitFor();
+  await mode("Electrical");
+  console.log(
+    "Safety relay trip, reset, separate restart and guard feedback passed",
+  );
   await button("Drive keypad").click();
   await p.waitForTimeout(750);
   await p.mouse.click(507, 523);

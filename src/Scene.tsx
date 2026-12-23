@@ -317,6 +317,18 @@ export function Scene({
         .addScaledVector(new Vector3(...d.vision.axis), d.cameraHeight);
     } else {
       switch (name) {
+        case "Safety relays":
+          target
+            .set(
+              d.service.safetyX,
+              d.service.railHeights[0],
+              d.service.backplate + 0.14,
+            )
+            .applyAxisAngle(new Vector3(0, 1, 0), d.cabinetAngle)
+            .add(new Vector3(...d.enclosure));
+          position.copy(outward).multiplyScalar(0.54);
+          position.y = 0.018;
+          break;
         case "Cabinet interior":
         case "Drive keypad":
         case "I/O rack":

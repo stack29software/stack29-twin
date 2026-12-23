@@ -24,7 +24,8 @@ async function page(query = "") {
   return p;
 }
 const time = (p) => p.evaluate(() => window.twinReview.sim.state.time);
-const online = (p) => p.getByText(/OpenPLC .* Online/).waitFor();
+const online = (p) =>
+  p.waitForFunction(() => window.twinReview?.plc?.state === "Online");
 try {
   const shadow = await page("&shadow=1");
   await online(shadow);
@@ -129,7 +130,10 @@ try {
       );
       try {
         await plc("stop", service);
-        await p.getByText(/OpenPLC .* Offline/).waitFor();
+        await p
+          .locator(".plcBar")
+          .getByText(/Virtual PLC .*Offline/)
+          .waitFor();
         const frozen = await time(p);
         await p.waitForTimeout(200);
         assert.equal(await time(p), frozen);

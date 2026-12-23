@@ -18,6 +18,26 @@ function reply(frame) {
     word(a, frame.getUint16(2 * b));
   return r;
 }
+test("a guard opened during a vPLC exchange inhibits the returned motion requests", () => {
+  const s = plant();
+  const frame = s.beginExchange(() => encode(s, 1, 1, false));
+  s.station.guardClosed = false;
+  const report = decode(reply(frame), frame);
+  Object.assign(report.outputs, {
+    Drive_Enable: true,
+    Drive_SpeedReference: 0.25,
+    Feed_Enable: true,
+    Feed_Once: true,
+    SV01_Extend: true,
+  });
+  s.completeExchange(report);
+  assert.equal(s.state.outputs.Drive_Enable, true);
+  assert.equal(s.state.mechanical.enabled, false);
+  assert.equal(s.appliedOutputs.SV01_Extend, false);
+  assert.equal(s.station.fraction, 0);
+  assert.equal(s.state.introduced, 0);
+  assert.equal(s.relayStatus("SR-02"), "Tripped");
+});
 test("process image round trips signed delta, 32-bit counts, rollover and step", () => {
   const s = plant(),
     i = s.state.inputs;

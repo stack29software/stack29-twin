@@ -22,7 +22,7 @@ Choose **one** PLC tab at a time. Close it before opening a different PLC mode. 
 | [Full cell](http://127.0.0.1:5173/?controller=openplc&debug=1) | OpenPLC controls the simulated line independently of MQTT. |
 | [Full cell with monitoring](http://127.0.0.1:5173/?controller=openplc&mode=edge&debug=1) | Observe the same line through [Node-RED](http://127.0.0.1:1880/). MQTT carries observations only. |
 
-1. Wait for **OpenPLC · Control · Online** or **OpenPLC · Empty belt · Online**. The plant starts empty and stopped. If playback is paused, resume it. Press **Start**. Expand the status button to see the exchange count, latest round trip and achieved simulation speed.
+1. Wait for **Virtual PLC · Online** or **Virtual PLC · Empty belt · Online**. The plant starts empty and stopped. If playback is paused, resume it. Press **Start**. Expand the status button to see the exchange count, latest round trip and achieved simulation speed.
 2. In full control, set the **Next defect** dropdown to **Missing barcode** and press **Next defect** under Rejection. Follow the camera result, belt stop, cylinder extension, confirmation and return home. The outfeed sensor counts an acceptance before the pack clears the conveyor.
 3. Stage a different product in the HMI while running. The controller inhibits new feed and drains the line. Check that the new recipe appears at standstill and press **Start** again. For manual tests stop the belt, wait for standstill and select Manual. Extension requires a cleared line.
 4. For a recoverable guard fault on the empty belt, restore the guard, acknowledge the alarm, reset the fault at standstill and press **Start**. An unrecoverable tracking fault requires a new run.

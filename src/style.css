@@ -354,6 +354,66 @@
     padding: 0 6px;
   }
 }
+.twin .panelTarget {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.twin .panelTarget::before,
+.twin .panelTarget::after {
+  content: "";
+  position: absolute;
+  background: #ff743b;
+}
+.twin .panelTarget::before {
+  width: var(--length);
+  height: 1.5px;
+  transform: rotate(var(--angle));
+  transform-origin: left center;
+  box-shadow: 0 0 2px #fff;
+}
+.twin .panelTarget::after {
+  inset: -5px auto auto -5px;
+  width: 7px;
+  height: 7px;
+  border: 2px solid white;
+  border-radius: 50%;
+  box-shadow: 0 1px 4px #10243755;
+}
+.twin .panelTarget button {
+  position: absolute;
+  transform: translate(calc(var(--dx) - 50%), calc(var(--dy) - 50%));
+  pointer-events: auto;
+  white-space: nowrap;
+  padding: 0 12px;
+  gap: 7px;
+  height: 36px;
+  border: 1px solid #cbd4dc;
+  border-radius: 18px;
+  background: white;
+  color: #142c40;
+  box-shadow: 0 2px 8px #172f4724;
+  font-size: 12px;
+  font-weight: 660;
+}
+.twin .panelTarget svg {
+  width: 16px;
+  height: 16px;
+}
+.twin .panelTarget button:hover,
+.twin .panelTarget button:focus-visible {
+  color: white;
+  background: #152c40;
+  border-color: #152c40;
+}
+@media (pointer: coarse) {
+  .twin .panelTarget button {
+    height: 44px;
+    border-radius: 22px;
+  }
+}
 .twin .viewport {
   position: relative;
   min-width: 0;

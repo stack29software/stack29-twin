@@ -26,17 +26,35 @@ function localEdge({ middlewares }: { middlewares: Connect.Server }) {
           : "infrastructure/edge/.env";
       const env = existsSync(path) ? parseEnv(readFileSync(path, "utf8")) : {};
       if (service === "monitor") {
-        const port = Number(env.EDITOR_PORT || 1880);
-        try {
-          const editor = await fetch("http://127.0.0.1:" + port + "/", {
-            method: "HEAD",
-            redirect: "manual",
-            signal: AbortSignal.timeout(1250),
-          });
-          res.writeHead(editor.status < 500 ? 204 : 503).end();
-        } catch {
-          res.writeHead(503).end();
-        }
+        const plcPath = "infrastructure/openplc/.env";
+        const plc = existsSync(plcPath)
+          ? parseEnv(readFileSync(plcPath, "utf8"))
+          : {};
+        const editorPort = Number(env.EDITOR_PORT || 1880);
+        const reachable = async (port: number, path: string) => {
+          if (!Number.isInteger(port) || port < 1 || port > 65535) return false;
+          try {
+            const response = await fetch("http://127.0.0.1:" + port + path, {
+              method: "HEAD",
+              redirect: "manual",
+              signal: AbortSignal.timeout(1250),
+            });
+            return response.ok;
+          } catch {
+            return false;
+          }
+        };
+        const [editor, plcReady] = await Promise.all([
+          reachable(editorPort, "/"),
+          !!plc.PLC_TOKEN && reachable(Number(plc.PLC_PORT || 9082), "/health"),
+        ]);
+        res.writeHead(200, {
+          "Content-Type": "application/json",
+          "Cache-Control": "no-store",
+        });
+        res.end(
+          JSON.stringify({ editorPort: editor ? editorPort : null, plcReady }),
+        );
         return;
       }
       res.writeHead(200, {

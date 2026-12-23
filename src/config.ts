@@ -413,9 +413,23 @@ export function layout(d: Dimensions) {
   const sideDuct = d.cabinet[0] / 2 - 0.055;
   const divider = 0.184;
   const controlOffset = -0.13;
+  const safetyX = -0.19;
   const driveX = 0.31,
     driveY = 0.78;
   const enclosure: Point = [-length / 2 - 0.11, 0, 1.158];
+  const encoderX = -0.194;
+  const rear = d.cabinet[2] / 2 - 0.012;
+  const sleeveStart: Point = [
+    enclosure[0] +
+      Math.cos(cabinetAngle) * encoderX -
+      Math.sin(cabinetAngle) * rear,
+    0.055,
+    enclosure[2] -
+      Math.sin(cabinetAngle) * encoderX -
+      Math.cos(cabinetAngle) * rear,
+  ];
+  const floorTurnZ = sleeveStart[2] - 0.32;
+  const sleeveEnd: Point = [sleeveStart[0] - 0.044, 0.036, floorTurnZ + 0.0675];
   return {
     ...d,
     defectSeed: d.defectSeed ?? d.simulationSeed,
@@ -442,6 +456,11 @@ export function layout(d: Dimensions) {
       buttons: 0.94,
       stop: 0.806,
       hmi: d.cabinet[1] - 0.329,
+      handle: [
+        d.cabinet[0] / 2 - 0.059,
+        0.866,
+        d.cabinet[2] / 2 + 0.07,
+      ] as Point,
       isolator: railHeights[0],
       isolatorX: sideDuct - 0.095,
       doorThickness: 0.02,
@@ -472,6 +491,7 @@ export function layout(d: Dimensions) {
       ] as Point,
       railHeights,
       sideDuct,
+      safetyX,
       divider,
       controlOffset,
       driveX,
@@ -485,7 +505,8 @@ export function layout(d: Dimensions) {
         ["QF-02", 0.152, 0, 0.054, 0.128, 0.095],
         ["QF-03", 0.219, 0, 0.054, 0.128, 0.095],
         ["PSU-01", -0.045, 0, 0.124, 0.173, 0.14],
-        ["SR-01", -0.21, 0, 0.073, 0.154, 0.115],
+        ["SR-01", safetyX - 0.034, 0, 0.058, 0.154, 0.115],
+        ["SR-02", safetyX + 0.034, 0, 0.058, 0.154, 0.115],
         ["KA-01", -0.3, 0, 0.042, 0.135, 0.1],
         ["KA-02", -0.36, 0, 0.042, 0.135, 0.1],
         ["IPC-01", controlOffset - 0.196, 1, 0.151, 0.184, 0.145],
@@ -505,7 +526,14 @@ export function layout(d: Dimensions) {
       ],
       supplyX: 0.365,
       motorX: 0.262,
-      encoderX: -0.194,
+      encoderX,
+      fieldConduit: {
+        start: sleeveStart,
+        end: sleeveEnd,
+        floorTurnZ,
+        radius: 0.021,
+        ribPitch: 0.005,
+      },
       junction: [sensors[0] + 0.19, trayY, trayZ + 0.087] as Point,
     },
     stations,

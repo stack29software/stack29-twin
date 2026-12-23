@@ -75,7 +75,7 @@ export function traces(r: Runtime, mode: Mode, wire: Wire) {
   const c = d.service;
   const [x, y, z] = c.junction;
   const junction = point(c.junction);
-  const duct = cabinet(c.encoderX, 0.078, -d.cabinet[2] / 2);
+  const { start: plinth, end: entry, floorTurnZ } = c.fieldConduit;
   const rack = (id: string) => {
     const [, a, row, , , depth] = c.modules.find(([name]) => name === id)!;
     return cabinet(a, c.railHeights[row], c.backplate + 0.025 + depth);
@@ -99,9 +99,10 @@ export function traces(r: Runtime, mode: Mode, wire: Wire) {
     junction,
     new T.Vector3(x - 0.18, y, z),
     new T.Vector3(x - 0.18, 0.05, z),
-    new T.Vector3(x - 0.18, 0.05, duct.z - 0.31),
-    new T.Vector3(duct.x, 0.05, duct.z - 0.31),
-    duct,
+    new T.Vector3(x - 0.18, 0.05, floorTurnZ),
+    new T.Vector3(entry[0], entry[1], floorTurnZ),
+    point(entry),
+    point(plinth),
   ];
   if (mode === "PLC I/O") {
     const active = () => !!read(s, wire.key);
@@ -139,7 +140,7 @@ export function traces(r: Runtime, mode: Mode, wire: Wire) {
           ? "VIS-01"
           : "RIO-01";
     const a = wire.device === "ENC-01" ? c.encoderX : wire.x;
-    const trough = c.ductHeights[dest === "VIS-01" ? 3 : 2];
+    const trough = c.ductHeights[wire.relay ? 1 : dest === "VIS-01" ? 3 : 2];
     const target = c.modules.find(([id]) => id === dest)![1];
     const landing =
       a === undefined
@@ -152,6 +153,16 @@ export function traces(r: Runtime, mode: Mode, wire: Wire) {
             cabinet(a, c.ductHeights[4], -0.09),
             cabinet(-c.sideDuct, c.ductHeights[4], -0.09),
             cabinet(-c.sideDuct, trough, -0.09),
+            ...(wire.relay
+              ? [
+                  cabinet(
+                    c.modules.find(([name]) => name === wire.relay)![1],
+                    trough,
+                    -0.09,
+                  ),
+                  rack(wire.relay),
+                ]
+              : []),
             cabinet(target, trough, -0.09),
           ];
     if (wire.address)
@@ -248,6 +259,7 @@ export function traces(r: Runtime, mode: Mode, wire: Wire) {
         r.view !== "Inspection camera" &&
         r.view !== "Air supply" &&
         r.view !== "Drive keypad" &&
+        r.view !== "Safety relays" &&
         r.view !== "Vision hardware";
       for (const f of animations) f();
     },

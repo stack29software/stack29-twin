@@ -48,6 +48,8 @@ PE03_Detected uses the same swept detection and latch as PE01_Detected. Inspecti
 | In | PE05_BinFull / Bin_ServiceActive | Logical capacity reached / bin removal in progress |
 | Out | SV01_Extend | Monostable 5/2 valve, energise to extend and de-energise to return. Loss of pressure freezes motion. |
 
+SR-01 monitors ES01_Latched and SR-02 monitors GS01_GuardClosed. Both drop with control power loss. In the twin, open contacts inhibit the applied drive, feed and valve commands while preserving the requested controller outputs for diagnostics. The existing process image and OpenPLC register map are unchanged. See [simulated relay feedback](ENGINEERING.md#simulated-safety-relays).
+
 These simulation interlocks have no validated safety function. Operator requests `acknowledgeFault` and `resetFault` are distinct from Start. A missed decision deadline, missing result or tracking error stops the drive and inhibits restart until a complete simulation reset.
 
 ## CP-01
