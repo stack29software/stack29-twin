@@ -13,6 +13,8 @@ Use Node 24, pnpm 11 and Docker with Linux containers. Run `pnpm install --froze
 | `pnpm dev:plc` | Everything, including the viewer on port 5173. Leave this terminal open. |
 | `pnpm launch` | Both Docker Compose projects in the background. Use this if the viewer is already running. |
 | `pnpm dev:viewer` | Only the viewer on port 5173. |
+| `pnpm plc:studio` | Generates a private eight-hour code for [PLC Studio](http://127.0.0.1:5173/?controller=openplc&engineering=plcstudio) after the local stack starts. |
+| `pnpm plc:editor` | Prepares an editable IC01 project and launches the desktop editor if installed. Append `new` for a blank project. See [programming](infrastructure/openplc/STUDIO.md). |
 
 The first Docker launch builds the PLC program, downloads images and generates local credentials. Both Compose projects wait for health checks.
 
@@ -47,6 +49,8 @@ Use **one vPLC tab at a time**. Close the current one before switching links. Fo
 | Service | Default address | Client |
 | --- | --- | --- |
 | vPLC I/O bridge | `ws://127.0.0.1:9082/io` | Authenticated viewer WebSocket |
+| OpenPLC engineering | `https://127.0.0.1:8443` | Authenticated API for the desktop editor. The [version endpoint](https://127.0.0.1:8443/api/version) uses a local self-signed certificate. |
+| PLC Studio | `POST /__studio` | Development server only. Local code required for checks, downloads and editor launch. |
 | Modbus TCP | `bridge:1502` | OpenPLC on the private Docker network, unit 1 |
 | Mosquitto MQTT | `mqtt://127.0.0.1:1883` | Local monitor clients. Node-RED uses `mosquitto:1883` inside Docker. |
 | MQTT over WebSocket | `ws://127.0.0.1:9001/mqtt` | Viewer telemetry publisher |

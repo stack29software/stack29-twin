@@ -1,2 +1,4 @@
 generated/
 .env
+.env.*
+workspace/

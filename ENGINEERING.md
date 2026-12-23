@@ -1,5 +1,7 @@
 # Engineering the IC-01 inspection cell
 
+**[PLC Studio](http://127.0.0.1:5173/?controller=openplc&engineering=plcstudio)** opens the programming bench. Follow the [four live exercises and desktop editor walkthrough](infrastructure/openplc/STUDIO.md) to change the controller. Compare the [desktop](review/engineering/studio.png) and [mobile](review/engineering/studio-mobile.png) layouts.
+
 [Cabinet layout](review/engineering/cp01-flat-lids.png) · [Rear conduit](review/engineering/cp01-rear.png) · [OpenPLC cabinet capture](review/engineering/cabinet.png) · [Vision acquisition capture](review/engineering/vision.png) · [Performance results](PERFORMANCE.md)
 
 Open the [standalone engineering viewer](http://127.0.0.1:5173/?engineering=electrical) or the [OpenPLC and MQTT viewer](http://127.0.0.1:5173/?controller=openplc&mode=edge&engineering=electrical). In the regular viewer, close the challenge and select **Open cabinet** beside the handle, click the black handle or select **Engineering views** in the camera menu. Select the heading to change engineering discipline. The status line identifies the simulated PLC, comparison mode or virtual PLC. Green means ready, amber means connecting and red means offline. **Links** opens the available controller views and the Node-RED editor. Selecting a controller starts a new run in this tab. Node-RED opens separately. The × button closes the instruments without resetting the plant. Injected conditions persist until restored or the run is reset.

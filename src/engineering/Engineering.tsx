@@ -1,4 +1,6 @@
 import {
+  lazy,
+  Suspense,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -22,6 +24,7 @@ import { overlayNames } from "../model/trackingOverlay";
 import { defects, type Defect } from "../sim/quality";
 import { machine as d } from "../config";
 import "./engineering.css";
+const Studio = lazy(() => import("./Studio"));
 
 const focus: Record<Mode, View> = {
   Mechanical: "Overview",
@@ -33,6 +36,7 @@ const focus: Record<Mode, View> = {
   "Product tracking": "Overview",
   "Fault finding": "Cabinet interior",
   "Safety relays": "Safety relays",
+  "PLC Studio": "Overview",
 };
 const portNames = [
   "IPC-01 · Controller",
@@ -605,7 +609,7 @@ export default function Engineering({
             >
               {modes.map((name, index) => (
                 <option key={name} value={name}>
-                  0{index + 1}　{name}
+                  {String(index + 1).padStart(2, "0")}　{name}
                 </option>
               ))}
             </select>
@@ -638,6 +642,11 @@ export default function Engineering({
         <nav id="viewer-links" aria-label="Viewer links" hidden={!linksOpen}>
           <p>Controller links start a new run in this tab.</p>
           <a href="?debug=1">Simulated PLC</a>
+          {localViewer && import.meta.env.DEV && (
+            <a href={"?controller=openplc&engineering=plcstudio" + edgeQuery}>
+              PLC Studio · Program and learn
+            </a>
+          )}
           {localViewer &&
             (!services ? (
               <p>Checking local services…</p>
@@ -679,6 +688,11 @@ export default function Engineering({
               </button>
             )}
           </div>
+        )}
+        {mode === "PLC Studio" && (
+          <Suspense fallback={<p>Loading PLC Studio…</p>}>
+            <Studio runtime={r} local={localViewer} />
+          </Suspense>
         )}
         {mode === "Mechanical" && (
           <>
@@ -816,6 +830,9 @@ export default function Engineering({
         )}
         {mode === "PLC I/O" && (
           <>
+            <button className="wide" onClick={() => setMode("PLC Studio")}>
+              PLC Studio · Program and learn →
+            </button>
             <h3>Trace a signal</h3>
             <select
               aria-label="Trace signal"

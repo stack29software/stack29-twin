@@ -18,6 +18,10 @@ services:
       retries: 3
   openplc:
     profiles: [plc]
+    ports:
+      - "127.0.0.1:${PLC_API_PORT:-8443}:8443"
+    secrets:
+      - engineer
     build:
       context: .
       target: plc
@@ -30,3 +34,6 @@ services:
       start_period: 15s
       timeout: 3s
       retries: 3
+secrets:
+  engineer:
+    file: .env.engineer

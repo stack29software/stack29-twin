@@ -2,7 +2,9 @@
 
 Run `pnpm launch` to start both Docker Compose projects, or `pnpm dev:plc` to start them with the viewer. See [Local endpoints](ENDPOINTS.md) for the vPLC, engineering views, Node-RED, MQTT and health checks.
 
-Select **Open cabinet** beside the handle, click the handle itself or select **Engineering views** in the camera menu. Open [the standalone cabinet](http://127.0.0.1:5173/?engineering=electrical) or [the OpenPLC cabinet with MQTT](http://127.0.0.1:5173/?controller=openplc&mode=edge&engineering=electrical). The [engineering walkthrough](ENGINEERING.md) covers all nine engineering views, including [Safety relays](http://127.0.0.1:5173/?engineering=safetyrelays), signal tracing and fault recovery.
+To **program the virtual PLC**, run `pnpm plc:studio` in another terminal. Open [PLC Studio](http://127.0.0.1:5173/?controller=openplc&engineering=plcstudio) in the local development viewer and enter the private code. Try a lesson, edit the working conveyor or start from a blank program. The [programming guide](infrastructure/openplc/STUDIO.md) also covers desktop OpenPLC Editor, Ladder, online debugging and recovery.
+
+Select **Open cabinet** beside the handle, click the handle itself or select **Engineering views** in the camera menu. Open [the standalone cabinet](http://127.0.0.1:5173/?engineering=electrical) or [the OpenPLC cabinet with MQTT](http://127.0.0.1:5173/?controller=openplc&mode=edge&engineering=electrical). The [engineering walkthrough](ENGINEERING.md) covers the engineering views, including [Safety relays](http://127.0.0.1:5173/?engineering=safetyrelays), signal tracing and fault recovery.
 
 For **OpenPLC control**, run `pnpm dev:plc` after installation. Open the [live simulated cell with MQTT](http://127.0.0.1:5173/?controller=openplc&mode=edge&debug=1), wait for **Virtual PLC · Online** and select **Start**. It starts empty and stopped. See the [commissioning guide and register map](infrastructure/openplc/README.md) for shadow comparison, empty-belt operation and recovery.
 

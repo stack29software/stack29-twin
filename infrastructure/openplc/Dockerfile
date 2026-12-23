@@ -11,4 +11,5 @@ COPY generated/program core/generated
 COPY modbus.json core/src/drivers/plugins/python/modbus_master/modbus_master.json
 RUN sed -n '/^modbus_master,/s/,0,0,/,1,0,/p' plugins_default.conf > plugins.conf && \
     make -j3 -f scripts/Makefile.strucpp && mv build/new_libplc.so build/libplc_cell.so
-CMD ["./build/plc_main"]
+COPY engineering.py .
+CMD ["./venvs/runtime/bin/python3", "engineering.py"]

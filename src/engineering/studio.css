@@ -1,0 +1,170 @@
+@media (min-width: 741px) and (min-height: 551px) {
+  .twin.engineering:has(.studio) {
+    grid-template-columns: minmax(0, 1fr) clamp(390px, 36vw, 620px);
+  }
+}
+.twin .studio {
+  padding: 14px 0 6px;
+  overflow-wrap: anywhere;
+}
+.twin .studioTabs {
+  display: flex;
+  border-bottom: 1px solid #d7e2e4;
+  gap: 18px;
+  margin-bottom: 14px;
+}
+.twin .studioTabs button {
+  font-weight: 640;
+  color: #536875;
+  padding: 0 0 10px;
+  border-radius: 0;
+  border-bottom: 3px solid transparent;
+  font-size: 13px;
+}
+.twin .studioTabs button[aria-pressed="true"] {
+  color: #076857;
+  border-color: #078271;
+}
+.twin .studioSignals {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  background: #edf4f5;
+  border-radius: 8px;
+  padding: 10px 4px;
+  text-align: center;
+  color: #486471;
+  font-size: 11px;
+}
+.twin .studioSignals b {
+  display: block;
+  color: #132f40;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  margin-top: 3px;
+}
+.twin .studioLamps i {
+  display: inline-block;
+  background: #ccd7dc;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  margin: 0 2px;
+  vertical-align: middle;
+}
+.twin .lessonHeading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 15px 0 7px;
+}
+.twin .lessonHeading h3 {
+  margin: 0;
+}
+.twin .lessonHeading span {
+  font-size: 12px;
+  color: #44616e;
+}
+.twin .studio p {
+  font-size: 13px;
+  line-height: 1.45;
+}
+.twin .studio .studioGoal {
+  color: #19394a;
+  font-weight: 600;
+}
+.twin .studioCode {
+  background: #102733;
+  border-radius: 9px;
+  color: #c5f7ea;
+  overflow: hidden;
+}
+.twin .studioCode > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #1b3947;
+  padding: 3px 12px;
+  font-size: 12px;
+}
+.twin .studioCode button {
+  color: #ccede9;
+  font-size: 12px;
+  min-height: 30px;
+}
+.twin .studioCode textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 12px 14px;
+  background: transparent;
+  color: #f0fafc;
+  border: 0;
+  outline-offset: -2px;
+  resize: vertical;
+  min-height: 78px;
+  max-height: 58vh;
+  line-height: 1.6;
+  font:
+    13px/1.6 Consolas,
+    monospace;
+  tab-size: 2;
+  scrollbar-width: thin;
+  caret-color: #fff;
+}
+.twin .studio .keys button.primary {
+  color: white;
+  background: #076857;
+  border-color: #076857;
+}
+.twin .studio .keys button.primary:hover:not(:disabled) {
+  background: #054f41;
+}
+.twin .studioUnlock {
+  margin: 12px 0;
+  font-size: 12px;
+  color: #45616e;
+}
+.twin .studio input[type="password"] {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 6px;
+  border: 1px solid #bacbd3;
+  border-radius: 6px;
+  font-size: 14px;
+  padding: 9px;
+}
+.twin .studio summary {
+  cursor: pointer;
+  font-size: 12px;
+  color: #076857;
+  margin: 12px 0;
+}
+.twin .studio p.studioFeedback {
+  color: #175c4f;
+  background: #e6f5ef;
+  border-radius: 6px;
+  padding: 10px;
+  white-space: pre-line;
+}
+.twin .studio p.studioFeedback[role="alert"],
+.twin .studioConfirm {
+  color: #933e23;
+  background: #fff0e6;
+  padding: 8px 12px;
+  border-radius: 8px;
+}
+.twin .studioHelp ol {
+  padding-left: 20px;
+}
+.twin .studioHelp li {
+  margin-bottom: 12px;
+}
+.twin .studio code {
+  font:
+    12px/1.5 Consolas,
+    monospace;
+  background: #edf4f5;
+  padding: 2px 4px;
+  border-radius: 4px;
+}

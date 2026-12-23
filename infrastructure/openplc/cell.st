@@ -16,7 +16,12 @@ VAR
  serialNo,requestNo,trackFault : UINT;
  prevIn,prevOut,prevTrigger,entry,exitEdge,trigger,found : BOOL;
  k,slot,oldest,activeCount,targetIndex,stopAt : DINT;
- v : LREAL;
+ checks : CellChecks;
+ photoeye : TrackWindow;
+ camera : CameraMatch;
+ rejection : RejectPoint;
+ drive : BeltDrive;
+ pilot : DrivePilot;
 END_VAR
 
 (* Released rack or incomplete input. Withdraw the output image. *)
@@ -65,15 +70,9 @@ ELSIF resetPB AND NOT prevReset THEN cmd:=5;
 ELSIF startPB AND NOT prevStart THEN cmd:=1;
 END_IF;
 prevStart:=startPB; prevReset:=resetPB; edge:=beam AND NOT prevBeam; prevBeam:=beam;
-issue:=0;
-IF NOT power THEN issue:=1;
-ELSIF estop THEN issue:=2;
-ELSIF NOT guard THEN issue:=3;
-ELSIF NOT air THEN issue:=4;
-ELSIF full AND (phase<5 OR phase>8) THEN issue:=5;
-ELSIF NOT valid THEN issue:=6;
-ELSIF autoMode AND phase<2 AND (NOT home OR extended) THEN issue:=7;
-END_IF;
+checks(power:=power, estop:=estop, guard:=guard, air:=air, full:=full, valid:=valid,
+       automatic:=autoMode, home:=home, extended:=extended, phase:=phase);
+issue:=checks.issue;
 feedOnce:=FALSE; inspectOnce:=FALSE;
 Q14:=0; Q15:=0; Q16:=0; Q17:=0; Q18:=0; Q26:=0; Q27:=0;
 IF jog>0 THEN jog:=jog-1; END_IF;
@@ -93,15 +92,16 @@ IF entry THEN
   requests[slot]:=0; verdict[slot]:=0; seen[slot]:=FALSE; Q14:=serialNo;
  END_IF;
 END_IF;
-v:=DINT_TO_LREAL(encoderSpeed)/1000000.0;
-stopAt:=toReject-LREAL_TO_DINT((v*v*UINT_TO_LREAL(I23)*500.0/DINT_TO_LREAL(maxVelocity)
-         +v*DINT_TO_LREAL(stepMs)/1000.0)/metresPerCount);
+rejection(encoderSpeed:=encoderSpeed, maxVelocity:=maxVelocity, stepMs:=stepMs,
+          rejectCount:=toReject, decelMs:=I23, metresPerCount:=metresPerCount);
+stopAt:=rejection.stopAt;
 found:=FALSE; oldest:=0; activeCount:=0; targetIndex:=0;
 FOR k:=1 TO 8 DO
  IF ids[k]<>0 THEN
   activeCount:=activeCount+1;
   IF oldest=0 THEN oldest:=k; ELSIF ids[k]<ids[oldest] THEN oldest:=k; END_IF;
-  IF trigger AND NOT seen[k] AND ABS(position[k]-UINT_TO_DINT(I15)-toTrigger)<=margin THEN
+  photoeye(position:=position[k], distance:=toTrigger, lag:=UINT_TO_DINT(I15), tolerance:=margin);
+  IF trigger AND NOT seen[k] AND photoeye.matched THEN
     seen[k]:=TRUE; Q26:=ids[k];
   END_IF;
   IF NOT seen[k] AND position[k]>toTrigger+margin THEN trackFault:=11; END_IF;
@@ -112,7 +112,9 @@ FOR k:=1 TO 8 DO
     END_IF;
   END_IF;
   IF verdict[k]=0 AND position[k]>=stopAt-decisionReserve THEN trackFault:=13; END_IF;
-  IF (sensors AND 16)<>0 AND I21=ids[k] AND I20=requests[k] AND requests[k]<>0 AND verdict[k]=0 THEN
+  camera(available:=(sensors AND 16)<>0, resultTrack:=I21, track:=ids[k],
+         resultId:=I20, requested:=requests[k], previous:=verdict[k]);
+  IF camera.matched THEN
     found:=TRUE; verdict[k]:=I22;
     IF I22=2 THEN Q27:=ids[k]; ELSIF I22<>1 THEN trackFault:=12; END_IF;
   END_IF;
@@ -219,18 +221,10 @@ END_IF;
 IF fault<>0 THEN running:=FALSE; jog:=0; manualValve:=FALSE; END_IF;
 hold:=phase>=2 AND phase<=8;
 enabled:=(running OR jog>0) AND ready AND NOT hold AND fault=0;
-speedRef:=0;
-IF enabled THEN
- speedRef:=UINT_TO_DINT(I6)*65536+UINT_TO_DINT(I7);
- IF speedRef>maxVelocity THEN speedRef:=maxVelocity; END_IF;
- IF jog>0 AND speedRef>120000 THEN speedRef:=120000; END_IF;
-END_IF;
-IF fault<>0 THEN mode:=5;
-ELSIF speedRef=0 THEN IF moving THEN mode:=4; ELSE mode:=0; END_IF;
-ELSIF NOT moving OR (mode=1 AND velocity<>speedRef) THEN mode:=1;
-ELSIF velocity=speedRef THEN mode:=2;
-ELSE mode:=3;
-END_IF;
+drive(enabled:=enabled, jogging:=jog>0, moving:=moving, faulted:=fault<>0,
+      demand:=UINT_TO_DINT(I6)*65536+UINT_TO_DINT(I7), maxVelocity:=maxVelocity,
+      velocity:=velocity, previousMode:=mode);
+speedRef:=drive.speedRef; mode:=drive.mode;
 outBits:=0;
 IF enabled THEN outBits:=outBits OR 1; END_IF;
 IF autoMode AND running AND NOT draining AND I24=0 THEN outBits:=outBits OR 2; cleared:=FALSE; END_IF;
@@ -239,10 +233,11 @@ IF inspectOnce THEN
  IF Q15=0 AND requestNo<65535 THEN requestNo:=requestNo+1; Q15:=requestNo; outBits:=outBits OR 8; END_IF;
 END_IF;
 IF fault=0 AND (manualValve OR phase=5 OR phase=6) THEN outBits:=outBits OR 16; END_IF;
+pilot(AtSpeed:=mode=2);
 IF power THEN
  IF fault<>0 OR NOT ready THEN outBits:=outBits OR 128;
  ELSIF hold OR NOT autoMode OR mode=1 OR mode=3 OR mode=4 THEN outBits:=outBits OR 64;
- ELSIF mode=2 THEN outBits:=outBits OR 32;
+ ELSIF pilot.Lamp THEN outBits:=outBits OR 32;
  END_IF;
 END_IF;
 statusBits:=0;
@@ -260,7 +255,7 @@ END_PROGRAM
 
 CONFIGURATION Config0
  RESOURCE Main ON PLC
-  TASK Cyclic(INTERVAL := T#2ms, PRIORITY := 0);
+  TASK Cyclic(INTERVAL := T#5ms, PRIORITY := 0);
   PROGRAM Instance WITH Cyclic : Cell;
  END_RESOURCE
 END_CONFIGURATION

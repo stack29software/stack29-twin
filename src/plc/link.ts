@@ -3,7 +3,7 @@ import type { ControllerOutputs, ControllerReport } from "../sim/io";
 import { encode, decode, difference } from "./protocol";
 
 export interface LinkStatus {
-  state: "Connecting" | "Online" | "Offline";
+  state: "Connecting" | "Online" | "Offline" | "Programming";
   detail: string;
   exchanges: number;
   mismatch: number;
@@ -277,11 +277,21 @@ export function attach(runtime: Runtime, notify: (status: LinkStatus) => void) {
   }, 500);
   const leave = () => fail("Session closed");
   runtime.disconnectPlc = () => fail("Simulated PLC link loss");
+  runtime.beginProgramming = () => {
+    close();
+    s.pause();
+    status.state = "Programming";
+    status.detail =
+      "Download in progress. The plant will reset after the PLC starts.";
+    status.rate = 0;
+    notify({ ...status });
+  };
   window.addEventListener("pagehide", leave);
   queueMicrotask(() => void connect());
   return () => {
     disposed = true;
     runtime.disconnectPlc = undefined;
+    runtime.beginProgramming = undefined;
     close();
     clearInterval(update);
     window.removeEventListener("pagehide", leave);

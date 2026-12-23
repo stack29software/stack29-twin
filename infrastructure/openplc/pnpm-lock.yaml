@@ -8,6 +8,9 @@ importers:
 
   .:
     dependencies:
+      fflate:
+        specifier: 0.8.2
+        version: 0.8.2
       strucpp:
         specifier: https://github.com/Autonomy-Logic/STruCpp/releases/download/v0.8.0/strucpp-0.8.0.tgz
         version: https://github.com/Autonomy-Logic/STruCpp/releases/download/v0.8.0/strucpp-0.8.0.tgz
@@ -34,6 +37,9 @@ packages:
 
   chevrotain@11.2.0:
     resolution: {integrity: sha512-mHCHTxM51nCklUw9RzRVc0DLjAh/SAUPM4k/zMInlTIo25ldWXOZoPt7XEIk/LwoT4lFVmJcu9g5MHtx371x3A==}
+
+  fflate@0.8.2:
+    resolution: {integrity: sha512-cPJU47OaAoCbg0pBvzsgpTPhmhqI5eJjh/JIu8tPj5q+T7iLvW/JAYUqmE7KOB4R1ZyEhzBaIQpQpardBF5z8A==}
 
   lodash-es@4.17.23:
     resolution: {integrity: sha512-kVI48u3PZr38HdYz98UmfPnXl2DXrpdctLrFLCd3kOx1xUkOmpFPx7gCWWM5MPkL/fD8zb+Ph0QzjGFs4+hHWg==}
@@ -83,6 +89,8 @@ snapshots:
       '@chevrotain/types': 11.2.0
       '@chevrotain/utils': 11.2.0
       lodash-es: 4.17.23
+
+  fflate@0.8.2: {}
 
   lodash-es@4.17.23: {}
 

@@ -84,9 +84,10 @@ createServer((socket) => {
   });
 }).listen(1502);
 
-const server = http((req, res) =>
-  res.writeHead(req.url === "/health" && healthy() ? 200 : 503).end(),
-);
+const server = http((req, res) => {
+  if (req.url === "/available") return res.writeHead(owner ? 409 : 204).end();
+  res.writeHead(req.url === "/health" && healthy() ? 200 : 503).end();
+});
 const ws = new WebSocketServer({ server, path: "/io", maxPayload: 256 });
 ws.on("connection", (client, req) => {
   if (

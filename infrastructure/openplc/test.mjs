@@ -9,7 +9,7 @@ import { localController } from "../../src/sim/io.ts";
 import { encode, decode, difference } from "../../src/plc/protocol.ts";
 const env = parseEnv(readFileSync(new URL(".env", import.meta.url), "utf8"));
 const connect = async () => {
-  const ws = new WebSocket("ws://127.0.0.1:" + env.PLC_PORT + "/io", {
+  const ws = new WebSocket("ws://127.0.0.1:" + (process.env.PLC_PORT || env.PLC_PORT) + "/io", {
     origin: "http://127.0.0.1:5173",
   });
   await once(ws, "open");

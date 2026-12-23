@@ -50,6 +50,7 @@ export class Runtime {
   plc?: LinkStatus;
   mqtt?: Diagnostics;
   disconnectPlc?: () => void;
+  beginProgramming?: () => void;
   toggleMqtt?: () => void;
   mqttSuspended = false;
   engineeringPick?: (id: string) => void;

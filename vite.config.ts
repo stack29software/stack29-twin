@@ -2,10 +2,19 @@ import { defineConfig, type Connect } from "vite";
 import { readFileSync, existsSync } from "node:fs";
 import { parseEnv } from "node:util";
 import react from "@vitejs/plugin-react";
+import { studio } from "./infrastructure/openplc/studio";
 
 // Read on demand so local credentials never become VITE_* build constants.
-function localEdge({ middlewares }: { middlewares: Connect.Server }) {
-  for (const service of ["edge", "plc", "monitor"])
+function localEdge(
+  { middlewares }: { middlewares: Connect.Server },
+  development = false,
+) {
+  for (const service of [
+    "edge",
+    "plc",
+    "monitor",
+    ...(development ? ["studio"] : []),
+  ])
     middlewares.use("/__" + service, async (req, res) => {
       const host = req.headers.host ?? "";
       if (
@@ -20,6 +29,7 @@ function localEdge({ middlewares }: { middlewares: Connect.Server }) {
         res.writeHead(403).end();
         return;
       }
+      if (service === "studio") return studio(req, res);
       const path =
         service === "plc"
           ? "infrastructure/openplc/.env"
@@ -46,7 +56,11 @@ function localEdge({ middlewares }: { middlewares: Connect.Server }) {
         };
         const [editor, plcReady] = await Promise.all([
           reachable(editorPort, "/"),
-          !!plc.PLC_TOKEN && reachable(Number(plc.PLC_PORT || 9082), "/health"),
+          !!plc.PLC_TOKEN &&
+            reachable(
+              Number(process.env.PLC_PORT || plc.PLC_PORT || 9082),
+              "/health",
+            ),
         ]);
         res.writeHead(200, {
           "Content-Type": "application/json",
@@ -64,7 +78,10 @@ function localEdge({ middlewares }: { middlewares: Connect.Server }) {
       res.end(
         JSON.stringify(
           service === "plc"
-            ? { token: env.PLC_TOKEN, port: Number(env.PLC_PORT || 9082) }
+            ? {
+                token: env.PLC_TOKEN,
+                port: Number(process.env.PLC_PORT || env.PLC_PORT || 9082),
+              }
             : {
                 password: env.PUBLISH_PASSWORD,
                 broker:
@@ -82,7 +99,7 @@ export default defineConfig({
     react(),
     {
       name: "local-edge",
-      configureServer: localEdge,
+      configureServer: (server) => localEdge(server, true),
       configurePreviewServer: localEdge,
     },
   ],

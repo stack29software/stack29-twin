@@ -4,6 +4,8 @@ This local demo connects the simulated inspection cell to OpenPLC v4.3.2. It has
 
 ## Start the cell
 
+For hands-on programming use the [PLC Studio and OpenPLC Editor guide](STUDIO.md). Each fresh container starts with the working IC-01 controller. A downloaded program replaces it until restored or the container is recreated.
+
 Use Node 24, pnpm 11 and Docker with Linux containers and Compose. Run these commands from the repository root.
 
 ```sh
@@ -31,7 +33,7 @@ Choose **one** PLC tab at a time. Close it before opening a different PLC mode. 
 
 ## Timing and recovery
 
-The browser sends one process image at a time. A new session begins with a Stop probe at sequence zero. Each matching reply after the probe authorises exactly one 10 ms simulated step. A 2 ms cyclic PLC task ignores repeated sequence numbers, so repeated Modbus polls never advance the sequence timers. The viewer paces requests using the playback multiplier. A slow exchange slows the plant. There is no hard real-time guarantee.
+The browser sends one process image at a time. A new session begins with a Stop probe at sequence zero. Each matching reply after the probe authorises exactly one 10 ms simulated step. A 5 ms cyclic PLC task ignores repeated sequence numbers, so repeated Modbus polls never advance the sequence timers. The viewer paces requests using the playback multiplier. A slow exchange slows the plant. There is no hard real-time guarantee.
 
 Pause and hidden tabs suspend new control steps and hold any pending response until resume or single-step. A closed socket, invalid image or live exchange exceeding 750 ms disables outputs and freezes the plant. The last measured speed can remain visible at the frozen instant. There is no automatic transfer to local control. Restore both services, close any competing PLC tab and choose **Reset run and reconnect**. **This discards the current simulated inventory, counters and pending commands.** Wait for Online and issue a fresh Start. Reload also starts a new session.
 
@@ -47,9 +49,9 @@ flowchart LR
   P -->|Optional MQTT| M[Mosquitto] --> N[Node-RED]
 ```
 
-- `pnpm plc:build` installs the isolated, locked [STruCpp](https://github.com/Autonomy-Logic/STruCpp) 0.8.0 toolchain. [compile.mjs](compile.mjs) inserts addresses and geometry from [config.ts](../../src/config.ts) into [cell.st](cell.st) and emits `generated/expanded.st` and native sources. The [OpenPLC runtime](https://github.com/Autonomy-Logic/openplc-runtime) image builds the program library and starts `plc_main` with its Modbus client. No engineering server or graphical Ladder editor is started. Run `pnpm plc:up` after changing the program or configuration.
+- `pnpm plc:build` installs the isolated, locked [STruCpp](https://github.com/Autonomy-Logic/STruCpp) 0.8.0 toolchain. [compile.mjs](compile.mjs) combines [blocks.st](blocks.st) with [cell.st](cell.st), inserts addresses and geometry from [config.ts](../../src/config.ts), and emits `generated/expanded.st`, native sources and desktop projects. The [OpenPLC runtime](https://github.com/Autonomy-Logic/openplc-runtime) image builds the program library and starts `plc_main` with its Modbus client. The engineering service listens on localhost HTTPS port 8443. Run `pnpm plc:up` after changing the program or configuration.
 - The local Vite dev or preview server answers same-origin loopback POSTs to `/__plc`. It reads the token and port from the generated, ignored `infrastructure/openplc/.env`. Keep this file private. For a port conflict, change `PLC_PORT` and rerun `pnpm plc:up`. A static site has no token endpoint.
-- Only the loopback WebSocket `ws://127.0.0.1:9082/io` is published by this profile. The [bridge](bridge.mjs) grants one authenticated client a random nonzero session ID, enforces consecutive requests and clears the virtual rack on release. The PLC connects to `bridge:1502` inside the Compose network. The health checks require current Modbus output writes. Online in the viewer additionally requires a valid Stop reply.
+- The viewer connects over the loopback WebSocket `ws://127.0.0.1:9082/io`. The [bridge](bridge.mjs) grants one authenticated client a random nonzero session ID, enforces consecutive requests and clears the virtual rack on release. The PLC connects to `bridge:1502` inside the Compose network. The health checks require current Modbus output writes. Online in the viewer additionally requires a valid Stop reply.
 - The controller sees the logical [process image](../../IO.md), configuration and operator requests. Physical carton coordinates, inventory and true defect labels stay in the browser. The PLC owns track IDs, camera requests, result association, stop timing, rejection, interlocks and drain permission. The simulated camera provides verdicts. A future CODESYS adapter could implement the same [ControllerReport](../../src/sim/io.ts) exchange and replay the same tests.
 
 ## Register map

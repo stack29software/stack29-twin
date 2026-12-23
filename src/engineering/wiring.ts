@@ -12,6 +12,7 @@ export const modes = [
   "Product tracking",
   "Fault finding",
   "Safety relays",
+  "PLC Studio",
 ] as const;
 export type Mode = (typeof modes)[number];
 type Key = (typeof schedule)[number][0];

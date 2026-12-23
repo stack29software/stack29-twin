@@ -2,4 +2,5 @@
 !generated/
 !modbus.json
 !bridge.mjs
+!engineering.py
 !Dockerfile
