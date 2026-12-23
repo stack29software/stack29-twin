@@ -1,0 +1,29 @@
+[
+  {
+    "name": "IC01",
+    "protocol": "MODBUS",
+    "config": {
+      "type": "SLAVE",
+      "host": "bridge",
+      "port": 1502,
+      "slave_id": 1,
+      "timeout_ms": 500,
+      "io_points": [
+        {
+          "fc": 4,
+          "offset": "0x0000",
+          "iec_location": "%IW0",
+          "len": 32,
+          "cycle_time_ms": 2
+        },
+        {
+          "fc": 16,
+          "offset": "0x0000",
+          "iec_location": "%QW0",
+          "len": 32,
+          "cycle_time_ms": 2
+        }
+      ]
+    }
+  }
+]

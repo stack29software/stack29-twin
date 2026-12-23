@@ -10,9 +10,19 @@ import {
   type ComponentRef,
   type Ref,
 } from "react";
-import { useFrame, useLoader, useThree } from "@react-three/fiber";
+import {
+  useFrame,
+  useLoader,
+  useThree,
+  type ThreeEvent,
+} from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
-import { DirectionalLight, ImageLoader, PerspectiveCamera } from "three";
+import {
+  DirectionalLight,
+  ImageLoader,
+  PerspectiveCamera,
+  SpotLight,
+} from "three";
 import { constrainPan, home } from "./camera";
 import {
   installation,
@@ -62,6 +72,7 @@ function Telemetry({ output }: { output: HTMLElement }) {
 }
 
 export function Scene({
+  cabinet,
   open,
   runtime,
   quality,
@@ -71,6 +82,7 @@ export function Scene({
   activeView,
 }: {
   open: () => void;
+  cabinet: () => void;
   runtime: Runtime;
   exploring: (moved: boolean) => void;
   activeView: (view: View | "Free orbit") => void;
@@ -89,6 +101,34 @@ export function Scene({
   const controls = useRef<Controls>(null!);
   const orbiting = useRef(false);
   const sun = useRef<DirectionalLight>(null!);
+  const lamp = useRef<SpotLight>(null!);
+  const hinge = model.root.getObjectByName("CP-01-hinge")!;
+  const lid = model.root.getObjectByName("GD-01-lid")!;
+  useLayoutEffect(() => {
+    runtime.root = model.root;
+    return () => {
+      runtime.root = undefined;
+    };
+  }, [runtime, model]);
+  useFrame((_, dt) => {
+    const s = runtime.sim;
+    const lit = s.state.inputs.QS01_Power && !s.services.visionTrip;
+    const flash = s.state.time - (s.inspection.latest?.acquiredAt ?? -1) < 0.09;
+    lamp.current.intensity = lit ? (flash ? 0.38 : 0.147) : 0;
+    const door = runtime.doorOpen ? d.service.doorAngle : 0,
+      guard = s.station.guardClosed ? 0 : d.service.lidAngle;
+    if (hinge.rotation.y === door && lid.rotation.z === guard) return;
+    const step = matchMedia("(prefers-reduced-motion: reduce)").matches
+      ? 5
+      : Math.min(0.05, dt) * 3.6;
+    const move = (from: number, to: number) =>
+      Math.abs(to - from) <= step ? to : from + Math.sign(to - from) * step;
+    hinge.rotation.y = move(hinge.rotation.y, door);
+    lid.rotation.z = move(lid.rotation.z, guard);
+    runtime.engineeringPaint?.();
+    sun.current.shadow.needsUpdate = true;
+    invalidate();
+  });
   const shadow = presets[quality].shadow;
   useLayoutEffect(() => {
     const light = sun.current;
@@ -116,6 +156,7 @@ export function Scene({
           undefined,
           runtime.overlays,
         );
+        runtime.engineeringPaint?.();
         sun.current.shadow.needsUpdate = true;
         invalidate();
       }),
@@ -159,6 +200,8 @@ export function Scene({
     try {
       // Replay the precise belt pose, excluding debug overlays and interpolation.
       model.update(sim, false, false, false, runtime.captureTravel);
+      const traces = model.root.getObjectByName("Engineering overlays");
+      if (traces) traces.visible = false;
       sun.current.shadow.needsUpdate = true;
       gl.setViewport(0, 0, w / ratio, h / ratio);
       gl.render(scene, vision.camera);
@@ -186,6 +229,7 @@ export function Scene({
         undefined,
         runtime.overlays,
       );
+      runtime.engineeringPaint?.();
       sun.current.shadow.needsUpdate = true;
     }
   });
@@ -273,6 +317,39 @@ export function Scene({
         .addScaledVector(new Vector3(...d.vision.axis), d.cameraHeight);
     } else {
       switch (name) {
+        case "Cabinet interior":
+        case "Drive keypad":
+        case "I/O rack":
+        case "Vision hardware": {
+          const full = name === "Cabinet interior",
+            drive = name === "Drive keypad",
+            vision = name === "Vision hardware";
+          target.set(
+            full
+              ? -0.16
+              : drive
+                ? d.service.driveX - 0.01
+                : d.service.controlOffset + (vision ? 0.115 : -0.035),
+            full
+              ? 0.84
+              : drive
+                ? d.service.driveY
+                : d.service.railHeights[vision ? 2 : 1],
+            full ? 0.01 : drive ? 0.034 : -0.035,
+          );
+          target
+            .applyAxisAngle(new Vector3(0, 1, 0), d.cabinetAngle)
+            .add(new Vector3(...d.enclosure));
+          position
+            .copy(outward)
+            .multiplyScalar(full ? 3.32 : drive ? 0.81 : 1.03);
+          position.y = full ? 0.11 : 0.028;
+          break;
+        }
+        case "Air supply":
+          target.set(d.reject + 0.366, y + 0.1, d.cy.supplyZ + 0.066);
+          position.set(0.28, 0.21, 0.56);
+          break;
         case "Control cabinet":
           target.copy(panelCenter);
           target.y = d.panel.lamps + 0.05;
@@ -302,7 +379,7 @@ export function Scene({
       }
       position
         .multiplyScalar(
-          name === "Control cabinet" ? Math.max(1, 1.1 / camera.aspect) : k,
+          name === "Control cabinet" ? Math.max(1.15, 1.5 / camera.aspect) : k,
         )
         .add(target);
       rotation.setFromRotationMatrix(
@@ -319,7 +396,7 @@ export function Scene({
   useLayoutEffect(() => {
     runtime.preset = preset;
     if (runtime.view === "Overview") reset();
-    else if (!saved.current) projection(runtime.view);
+    else if (!saved.current) preset(runtime.view);
     return () => {
       runtime.preset = undefined;
     };
@@ -387,6 +464,7 @@ export function Scene({
       <color attach="background" args={["#f5f6f7"]} />
       <primitive object={env} attach="environment" />
       <spotLight
+        ref={lamp}
         position={[d.vision.x, d.vision.y, 0]}
         target={model.lightTarget}
         distance={0.58}
@@ -425,8 +503,39 @@ export function Scene({
         <planeGeometry args={[10, 10]} />
         <shadowMaterial opacity={0.052} color="#142231" depthWrite={false} />
       </mesh>
-      <primitive object={model.root} />
-      <PanelFace runtime={runtime} open={open} />
+      <primitive
+        object={model.root}
+        onClick={(e: ThreeEvent<MouseEvent>) => {
+          if (!runtime.engineeringPick || e.delta >= 5 || e.button !== 0)
+            return;
+          // Three.js raycasts hidden descendants as well as visible ones.
+          for (let parent = e.object.parent; parent; parent = parent.parent)
+            if (!parent.visible) return;
+          for (
+            let obj: typeof e.object | null = e.object;
+            obj;
+            obj = obj.parent
+          ) {
+            if (!obj.visible) return;
+            if (/^(PE-0[1-5]|ENC-01|CAM-01|PS-01|SV-01)$/.test(obj.name)) {
+              e.stopPropagation();
+              runtime.engineeringPick(obj.name);
+              return;
+            }
+            if (obj.userData.pick) {
+              e.stopPropagation();
+              runtime.engineeringPick(obj.userData.pick);
+              return;
+            }
+          }
+        }}
+      />
+      <PanelFace
+        runtime={runtime}
+        open={open}
+        cabinet={cabinet}
+        door={model.root.getObjectByName("CP-01-door")!}
+      />
       <OrbitControls
         ref={controls}
         onStart={() => {

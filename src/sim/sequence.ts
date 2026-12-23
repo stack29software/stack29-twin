@@ -2,25 +2,14 @@ import type { Layout } from "../config.ts";
 import {
   localController,
   type Controller,
+  type ControllerReport,
   type ControllerInputs,
   type ControllerOutputs,
   type OperatorRequests,
-  type OperatingState,
 } from "./io.ts";
 import type { ProductTracker, Track } from "./tracking.ts";
 
-type State =
-  | OperatingState
-  | "RejectScheduled"
-  | "DeceleratingForReject"
-  | "AwaitingStandstill"
-  | "ReadyToReject"
-  | "Extending"
-  | "AwaitingRejectConfirmation"
-  | "Retracting"
-  | "AwaitingHome"
-  | "ResumingProduction"
-  | "Faulted";
+type State = ControllerReport["state"];
 type Image = Readonly<ControllerInputs>;
 
 // The tracker is the controller's encoder task. No inventory or station model
@@ -80,10 +69,29 @@ export class RejectSequence implements Controller {
     tracker: ProductTracker,
     limits: Layout["rejectTimeouts"],
     clearDistance: number,
+    cold = false,
   ) {
     this.clearDistance = clearDistance;
     this.tracker = tracker;
     this.limits = limits;
+    if (cold) {
+      this.run = false;
+      this.cleared = true;
+      this.state = "Stopped";
+    }
+  }
+  reflect(r: ControllerReport) {
+    this.run = r.enabled;
+    this.acknowledged = r.acknowledged;
+    this.fault = r.fault;
+    this.cleared = r.cleared;
+    this.drainAt = r.draining ? 0 : null;
+    this.manualValve = r.valveManual;
+    this.jogUntil = r.jogActive ? Infinity : 0;
+    this.started = r.rejecting ? (this.started ?? this.tracker.now) : null;
+    if (this.target?.id !== r.target)
+      this.target = this.tracker.active.find((t) => t.id === r.target);
+    this.set(r.state);
   }
   get enabled() {
     return this.run;

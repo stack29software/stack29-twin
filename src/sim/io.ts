@@ -105,3 +105,36 @@ export const localController: Controller = {
     return state;
   },
 };
+export interface ControllerReport {
+  outputs: ControllerOutputs;
+  mode: OperatingState;
+  state:
+    | OperatingState
+    | "RejectScheduled"
+    | "DeceleratingForReject"
+    | "AwaitingStandstill"
+    | "ReadyToReject"
+    | "Extending"
+    | "AwaitingRejectConfirmation"
+    | "Retracting"
+    | "AwaitingHome"
+    | "ResumingProduction";
+  fault: string | null;
+  enabled: boolean;
+  acknowledged: boolean;
+  draining: boolean;
+  cleared: boolean;
+  valveManual: boolean;
+  jogActive: boolean;
+  rejecting: boolean;
+  target: number;
+  registered: number;
+  triggered: number;
+  request: number;
+  inspectionTrack: number;
+  rejectRequired: number;
+  accepted: number;
+  rejected: number;
+  totalAccepted: number;
+  totalRejected: number;
+}

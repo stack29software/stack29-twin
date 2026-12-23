@@ -246,7 +246,7 @@ function cartonPool(root: T.Group) {
   const pad = new T.InstancedMesh(
     new T.PlaneGeometry((w * 256) / 188, (b * 256) / 188).rotateX(-halfPi),
     shadow,
-    d.maxProducts,
+    d.maxProducts + 1,
   );
   pad.frustumCulled = false;
   group.add(pad);
@@ -268,11 +268,11 @@ function cartonPool(root: T.Group) {
   }
   const pose = new T.Matrix4(),
     rot = new T.Euler();
-  function diverted(i: number, p: Transfer) {
+  function diverted(i: number, p: Transfer, shift = 0) {
     const { product, y, z, tilt, yaw } = p;
     pose
       .makeRotationFromEuler(rot.set(tilt, yaw, 0, "YXZ"))
-      .setPosition(product.x, y, z);
+      .setPosition(product.x, y, z + shift);
     packs.place(product.appearance, pose);
     const trim = product.appearance.crushed ? 0.038 : 0;
     matrix
@@ -341,6 +341,13 @@ export function motion(root: T.Group, m: Palette) {
   const confirm = indicator("PE-04", 0.024, 0.019, 0),
     full = indicator("PE-05", 0.024, 0.019, 0);
   const valve = indicator("SV-01", 0.001, -0.056, 0.067);
+  const pressure = indicator("PS-01", 0.002, -0.015, 0.069);
+  const needle = root.getObjectByName("FR-01-needle")!;
+  const inlet = root.getObjectByName("Feed wheel")!,
+    outlet = root.getObjectByName("Exit wheel")!;
+  const bin = root.getObjectByName("Reject bin")!;
+  const camera = indicator("CAM-01", 0.02, d.cameraHeight + 0.081, 0.033);
+  const trigger = indicator("CAM-01", -0.02, d.cameraHeight + 0.081, 0.033);
   const debug = guides();
   root.add(debug);
   let overlay: ReturnType<typeof trackingOverlay> | undefined;
@@ -411,6 +418,28 @@ export function motion(root: T.Group, m: Palette) {
     } else if (overlay) overlay.group.visible = false;
     coupling.rotation.z = drums[0].rotation.z;
     const station = sim.station;
+    if (s.outputs.Feed_Enable || s.outputs.Feed_Once)
+      inlet.rotation.z = t / 0.03;
+    outlet.rotation.z = t / 0.03;
+    needle.rotation.z = 2.25 - (4.5 * station.bar) / 8;
+    pressure.emissive.setHex(0x49fca6);
+    pressure.emissiveIntensity = power && station.pressure ? 1.7 : 0;
+    const online =
+      power && !sim.services.visionTrip && sim.services.cameraConnected;
+    const busy = i.Inspection_Busy;
+    const last = sim.history.vision.history[0];
+    camera.emissive.setHex(
+      busy ? 0xffa516 : last?.status === "Pass" ? 0x49fca6 : 0xff3128,
+    );
+    camera.emissiveIntensity = online && (busy || last) ? 1.8 : 0;
+    trigger.emissiveIntensity =
+      online && s.time - (sim.inspection.latest?.acquiredAt ?? -1) < 0.09
+        ? 2
+        : 0;
+    const u = station.serviceProgress;
+    const shift =
+      d.service.binTravel * Math.sin(Math.PI * Math.min(1, u * 1.45)) ** 2;
+    bin.position.z = d.binZ + shift;
     slide.position.z = extended ? d.cy.extended : station.face;
     home.emissiveIntensity =
       power && !extended && s.inputs.CY01_Retracted ? 1.5 : 0;
@@ -438,11 +467,17 @@ export function motion(root: T.Group, m: Palette) {
         wire.scale.set(...d.pack);
       }
     }
+    if (!sample && sim.lastExit) {
+      const x = t + sim.lastExit.offset;
+      if (x < d.length / 2 + 0.282)
+        pool.place(count++, x, sim.lastExit.appearance);
+    }
     const beltCount = count;
     if (!sample) {
       if (station.transfer && !extended)
         pool.diverted(count++, station.transfer);
-      for (const pack of station.visible) pool.diverted(count++, pack);
+      if (u < 0.35)
+        for (const pack of station.visible) pool.diverted(count++, pack, shift);
     }
     pool.finish(count, beltCount);
   }

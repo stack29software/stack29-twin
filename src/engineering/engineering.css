@@ -1,0 +1,334 @@
+.twin.engineering {
+  grid-template-columns: minmax(0, 1fr) clamp(326px, 26vw, 398px);
+  --gap: clamp(12px, 2vw, 30px);
+}
+.twin.engineering
+  :is(.challenge, .stats, .caption, .toolbar, .brand, .quality) {
+  display: none;
+}
+.twin.engineering .viewport header {
+  justify-content: flex-end;
+}
+.twin.engineering .viewport .edge,
+.twin.engineering .viewport .plc {
+  left: var(--gap);
+  right: auto;
+  top: var(--gap);
+}
+.twin.engineering .viewport .plc {
+  top: calc(var(--gap) + 40px);
+}
+.twin.engineering .plcBar,
+.twin.engineering .edge > button {
+  margin-left: 0;
+}
+.twin .bench {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  background: #fff;
+  border-left: 1px solid #d6dee4;
+  font-size: 13px;
+  color: #223748;
+  line-height: 1.42;
+  letter-spacing: -0.01em;
+  z-index: 1;
+}
+.twin .benchHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: white;
+  background: #102733;
+  padding: 16px 20px 14px;
+}
+.twin .benchHead small,
+.twin .bench h3 {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  color: #82dacb;
+  text-transform: uppercase;
+}
+.twin .benchHead strong {
+  display: block;
+  font-size: 20px;
+  letter-spacing: -0.03em;
+}
+.twin .benchHead button {
+  font-size: 25px;
+  background: #ffffff13;
+  color: white;
+  border-radius: 50%;
+  width: 36px;
+  min-width: 36px;
+  height: 36px;
+}
+.twin .bench .selectMode {
+  padding: 13px 18px;
+  border-bottom: 1px solid #dde5e8;
+  background: #f4f7f8;
+}
+.twin .bench select {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  font: inherit;
+  border: 1px solid #bacbd3;
+  background: #fff;
+  color: #16394a;
+  border-radius: 7px;
+  padding: 10px 6px;
+}
+.twin .bench .selectMode select {
+  font-size: 15px;
+  font-weight: 670;
+}
+.twin .benchBody {
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 19px 20px;
+  scrollbar-width: thin;
+}
+.twin .bench h3 {
+  color: #267468;
+  margin: 20px 0 10px;
+  padding-top: 18px;
+  border-top: 1px solid #dae4e7;
+}
+.twin .bench h3:first-of-type {
+  border: none;
+  padding-top: 0;
+}
+.twin .bench p {
+  font-size: 12px;
+  color: #536875;
+  margin: 10px 0;
+  line-height: 1.55;
+}
+.twin .bench .instrument,
+.twin .bench .traceRead,
+.twin .bench .wireRow,
+.twin .bench .faultSwitch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 0;
+  min-height: 22px;
+  font-variant-numeric: tabular-nums;
+}
+.twin .bench .instrument b,
+.twin .bench .wireRow b {
+  text-align: right;
+  overflow-wrap: anywhere;
+  max-width: 60%;
+}
+.twin .bench .keys {
+  display: flex;
+  gap: 6px;
+  margin: 9px 0;
+  flex-wrap: wrap;
+}
+.twin .bench .keys button,
+.twin .bench .wide {
+  flex: 1 1 auto;
+  padding: 0 9px;
+  border: 1px solid #c8d5dc;
+  border-radius: 7px;
+  background: #f6f9fa;
+  height: 38px;
+  font-weight: 620;
+  font-size: 12px;
+}
+.twin .bench .wide {
+  width: 100%;
+  margin: 8px 0;
+}
+.twin .bench button:hover:not(:disabled) {
+  background: #d5ebe8;
+  color: #173d40;
+}
+.twin .bench button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.twin .bench .wide:disabled {
+  height: auto;
+  min-height: 38px;
+}
+.twin .benchFoot {
+  padding: 8px 19px 12px;
+  background: #f6f9fa;
+  border-top: 1px solid #dbe4e8;
+}
+.twin .benchFoot .keys button {
+  background: white;
+}
+.twin .benchFoot .keys button:first-child {
+  background: #09685d;
+  color: white;
+  border-color: #09685d;
+}
+.twin .bench .traceRead,
+.twin .bench .vfd {
+  margin: 10px 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 15px;
+  color: #9cecd6;
+  background: #132b37;
+  border-radius: 7px;
+  font:
+    600 14px ui-monospace,
+    monospace;
+}
+.twin .bench .vfd strong {
+  font-size: 26px;
+}
+.twin .bench .path {
+  margin: 14px 0;
+  padding: 0;
+  list-style: none;
+}
+.twin .bench .path li {
+  margin-left: 6px;
+  padding: 4px 16px;
+  border-left: 2px solid #92bbb5;
+  position: relative;
+}
+.twin .bench .path li:before {
+  content: "";
+  position: absolute;
+  left: -5px;
+  top: 9px;
+  background: #1a8071;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.twin .bench .wireRow,
+.twin .bench .faultSwitch {
+  width: 100%;
+  height: auto;
+  min-height: 40px;
+  text-align: left;
+  border-radius: 0;
+  font-size: 12px;
+  border-bottom: 1px solid #e1e8ec;
+}
+.twin .bench .wireRow[aria-pressed="true"] {
+  background: #dcf3eb;
+}
+.twin .bench .faultSwitch[aria-pressed="true"],
+.twin .bench .banner {
+  color: #9e351b;
+  background: #fff0e9;
+}
+.twin .bench .banner {
+  font-weight: 660;
+  padding: 10px;
+  margin-top: 10px;
+  border-radius: 6px;
+}
+.twin .bench .banner button {
+  height: 32px;
+  font-weight: 700;
+}
+.twin .bench .lampLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.twin .bench .lampLabel i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #d6673d;
+}
+.twin .bench .lampLabel i[data-on="true"] {
+  background: #0da38b;
+}
+.twin .bench .scope,
+.twin .bench .inspectionImage {
+  width: 100%;
+  height: auto;
+  display: block;
+  background: #102733;
+  border-radius: 6px;
+  margin: 10px 0;
+  cursor: auto;
+}
+.twin .bench .check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 35px;
+}
+.twin .bench input {
+  accent-color: #07786a;
+}
+.twin .bench input[type="range"] {
+  width: 100%;
+}
+.twin .bench .portMap {
+  font-size: 12px;
+}
+@media (max-width: 960px) {
+  .twin.engineering .viewport .edge,
+  .twin.engineering .viewport .plc:has(.plcRun),
+  .twin.engineering .viewport .plc:not(:has(section)) {
+    display: none;
+  }
+  .twin.engineering .viewport .plc {
+    top: 60px;
+  }
+}
+@media (max-width: 740px) and (orientation: portrait) {
+  .twin.engineering {
+    grid-template-columns: 100%;
+    grid-template-rows: 43% 57%;
+  }
+  .twin.engineering .benchHead {
+    padding: 6px 13px;
+  }
+  .twin.engineering .benchHead strong {
+    font-size: 14px;
+  }
+  .twin.engineering .selectMode {
+    padding: 6px 12px;
+  }
+  .twin.engineering .benchFoot {
+    padding: 1px 12px 4px;
+  }
+  .twin.engineering .benchFoot .keys {
+    margin: 2px 0;
+  }
+  .twin.engineering .viewport .plc {
+    display: none;
+  }
+}
+@media (max-height: 550px) and (orientation: landscape) {
+  .twin.engineering {
+    grid-template-columns: minmax(0, 1fr) 280px;
+  }
+  .twin.engineering .benchHead {
+    padding: 4px 12px;
+  }
+  .twin.engineering .benchHead small {
+    display: none;
+  }
+  .twin.engineering .benchHead strong {
+    font-size: 14px;
+  }
+  .twin.engineering .benchFoot,
+  .twin.engineering .selectMode {
+    padding: 3px 12px;
+  }
+  .twin.engineering .benchFoot .keys {
+    margin: 1px 0;
+  }
+}

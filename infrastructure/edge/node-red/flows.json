@@ -1,0 +1,1573 @@
+[
+  {
+    "id": "ed9e000000000001",
+    "type": "mqtt-broker",
+    "name": "IC-01 · read only",
+    "broker": "mosquitto",
+    "port": "1883",
+    "clientid": "stack29-monitor",
+    "autoConnect": true,
+    "usetls": false,
+    "protocolVersion": "5",
+    "keepalive": "20",
+    "cleansession": true,
+    "autoUnsubscribe": true,
+    "birthTopic": "",
+    "closeTopic": "",
+    "willTopic": ""
+  },
+  {
+    "id": "ed9e000000000002",
+    "type": "subflow",
+    "name": "Check v1",
+    "info": "Ignore malformed payloads and mismatched instance IDs. The MQTT input supplies UTF-8 text.",
+    "category": "",
+    "in": [
+      {
+        "x": 60,
+        "y": 80,
+        "wires": [
+          {
+            "id": "ed9e000000000003"
+          }
+        ]
+      }
+    ],
+    "out": [
+      {
+        "x": 480,
+        "y": 80,
+        "wires": [
+          {
+            "id": "ed9e000000000003",
+            "port": 0
+          }
+        ]
+      }
+    ],
+    "env": [],
+    "meta": {},
+    "color": "#C0DEED"
+  },
+  {
+    "id": "ed9e000000000003",
+    "type": "function",
+    "name": "Validate envelope and parse JSON",
+    "z": "ed9e000000000002",
+    "x": 260,
+    "y": 80,
+    "outputs": 1,
+    "wires": [
+      []
+    ],
+    "func": "let p;\ntry { p = JSON.parse(msg.payload); } catch { return null; }\nconst [,site,line,machine,id] = msg.topic.split(\"/\");\nif (p?.schemaVersion !== 1 || p.source !== \"simulation\" ||\n    p.siteId !== site || p.lineId !== line || p.machineId !== machine ||\n    p.instanceId !== id || !/^[a-zA-Z0-9_-]{1,64}$/.test(id) ||\n    typeof p.equipmentId !== \"string\" || !Number.isFinite(Date.parse(p.timestamp)) ||\n    !Number.isSafeInteger(p.run) || p.run < 1 || !Number.isSafeInteger(p.sequence) ||\n    !p.data || typeof p.data !== \"object\" || Array.isArray(p.data)) return null;\nmsg.payload = p;\nreturn msg;"
+  },
+  {
+    "id": "ed9e000000000004",
+    "type": "tab",
+    "label": "01 · Connectivity",
+    "disabled": false,
+    "info": "Last message per signal • Match the eight-character prefix to the Edge panel. Check heartbeat age."
+  },
+  {
+    "id": "ed9e000000000005",
+    "type": "comment",
+    "name": "Last message per signal • Match the eight-character prefix to the Edge panel. Check heartbeat age.",
+    "z": "ed9e000000000004",
+    "x": 390,
+    "y": 40,
+    "wires": []
+  },
+  {
+    "id": "ed9e000000000006",
+    "type": "group",
+    "z": "ed9e000000000004",
+    "name": "Availability",
+    "style": {
+      "label": true,
+      "stroke": "#92a9bb",
+      "fill": "#f3f8fc"
+    },
+    "nodes": [
+      "ed9e000000000007",
+      "ed9e000000000008",
+      "ed9e000000000009",
+      "ed9e00000000000a"
+    ],
+    "x": 34,
+    "y": 79,
+    "w": 892,
+    "h": 82
+  },
+  {
+    "id": "ed9e000000000007",
+    "g": "ed9e000000000006",
+    "z": "ed9e000000000004",
+    "type": "mqtt in",
+    "name": "Availability",
+    "broker": "ed9e000000000001",
+    "topic": "stack29/factory01/line01/IC-01/+/system/status",
+    "qos": "1",
+    "datatype": "utf8",
+    "nl": false,
+    "rap": true,
+    "rh": 0,
+    "inputs": 0,
+    "x": 150,
+    "y": 120,
+    "wires": [
+      [
+        "ed9e000000000008"
+      ]
+    ]
+  },
+  {
+    "id": "ed9e000000000008",
+    "g": "ed9e000000000006",
+    "z": "ed9e000000000004",
+    "type": "subflow:ed9e000000000002",
+    "x": 340,
+    "y": 120,
+    "wires": [
+      [
+        "ed9e000000000009"
+      ]
+    ]
+  },
+  {
+    "id": "ed9e000000000009",
+    "g": "ed9e000000000006",
+    "z": "ed9e000000000004",
+    "type": "function",
+    "name": "Online / offline",
+    "outputs": 1,
+    "x": 540,
+    "y": 120,
+    "wires": [
+      [
+        "ed9e00000000000a"
+      ]
+    ],
+    "func": "const p = msg.payload, d = p.data;\nconst label = p.instanceId.slice(0,8) + \" · \";\nif (!(typeof d.online === \"boolean\")) return null;\nnode.status({fill:d.online ? \"green\" : \"grey\", shape:\"dot\", text:label + (d.online ? \"online\" : \"offline\")});\nreturn msg;"
+  },
+  {
+    "id": "ed9e00000000000a",
+    "g": "ed9e000000000006",
+    "z": "ed9e000000000004",
+    "type": "debug",
+    "name": "Availability detail",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "x": 805,
+    "y": 120,
+    "wires": []
+  },
+  {
+    "id": "ed9e00000000000c",
+    "type": "group",
+    "z": "ed9e000000000004",
+    "name": "Heartbeat",
+    "style": {
+      "label": true,
+      "stroke": "#92a9bb",
+      "fill": "#f3f8fc"
+    },
+    "nodes": [
+      "ed9e00000000000d",
+      "ed9e00000000000e",
+      "ed9e00000000000f",
+      "ed9e000000000010"
+    ],
+    "x": 34,
+    "y": 199,
+    "w": 892,
+    "h": 82
+  },
+  {
+    "id": "ed9e00000000000d",
+    "g": "ed9e00000000000c",
+    "z": "ed9e000000000004",
+    "type": "mqtt in",
+    "name": "Heartbeat",
+    "broker": "ed9e000000000001",
+    "topic": "stack29/factory01/line01/IC-01/+/system/heartbeat",
+    "qos": "1",
+    "datatype": "utf8",
+    "nl": false,
+    "rap": true,
+    "rh": 0,
+    "inputs": 0,
+    "x": 150,
+    "y": 240,
+    "wires": [
+      [
+        "ed9e00000000000e"
+      ]
+    ]
+  },
+  {
+    "id": "ed9e00000000000e",
+    "g": "ed9e00000000000c",
+    "z": "ed9e000000000004",
+    "type": "subflow:ed9e000000000002",
+    "x": 340,
+    "y": 240,
+    "wires": [
+      [
+        "ed9e00000000000f"
+      ]
+    ]
+  },
+  {
+    "id": "ed9e00000000000f",
+    "g": "ed9e00000000000c",
+    "z": "ed9e000000000004",
+    "type": "function",
+    "name": "Last heartbeat · UTC",
+    "outputs": 1,
+    "x": 540,
+    "y": 240,
+    "wires": [
+      [
+        "ed9e000000000010"
+      ]
+    ],
+    "func": "const p = msg.payload, d = p.data;\nconst label = p.instanceId.slice(0,8) + \" · \";\nif (!(Number.isFinite(d.uptimeSeconds))) return null;\nnode.status({fill:\"green\", shape:\"dot\", text:label + p.timestamp.slice(11,19) + \" UTC\"});\nreturn msg;"
+  },
+  {
+    "id": "ed9e000000000010",
+    "g": "ed9e00000000000c",
+    "z": "ed9e000000000004",
+    "type": "debug",
+    "name": "Heartbeat detail",
+    "active": false,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "x": 805,
+    "y": 240,
+    "wires": []
+  },
+  {
+    "id": "ed9e000000000012",
+    "type": "group",
+    "z": "ed9e000000000004",
+    "name": "Machine",
+    "style": {
+      "label": true,
+      "stroke": "#92a9bb",
+      "fill": "#f3f8fc"
+    },
+    "nodes": [
+      "ed9e000000000013",
+      "ed9e000000000014",
+      "ed9e000000000015",
+      "ed9e000000000016"
+    ],
+    "x": 34,
+    "y": 319,
+    "w": 892,
+    "h": 82
+  },
+  {
+    "id": "ed9e000000000013",
+    "g": "ed9e000000000012",
+    "z": "ed9e000000000004",
+    "type": "mqtt in",
+    "name": "Machine",
+    "broker": "ed9e000000000001",
+    "topic": "stack29/factory01/line01/IC-01/+/telemetry/machine/state",
+    "qos": "1",
+    "datatype": "utf8",
+    "nl": false,
+    "rap": true,
+    "rh": 0,
+    "inputs": 0,
+    "x": 150,
+    "y": 360,
+    "wires": [
+      [
+        "ed9e000000000014"
+      ]
+    ]
+  },
+  {
+    "id": "ed9e000000000014",
+    "g": "ed9e000000000012",
+    "z": "ed9e000000000004",
+    "type": "subflow:ed9e000000000002",
+    "x": 340,
+    "y": 360,
+    "wires": [
+      [
+        "ed9e000000000015"
+      ]
+    ]
+  },
+  {
+    "id": "ed9e000000000015",
+    "g": "ed9e000000000012",
+    "z": "ed9e000000000004",
+    "type": "function",
+    "name": "Mode and playback",
+    "outputs": 1,
+    "x": 540,
+    "y": 360,
+    "wires": [
+      [
+        "ed9e000000000016"
+      ]
+    ],
+    "func": "const p = msg.payload, d = p.data;\nconst label = p.instanceId.slice(0,8) + \" · \";\nif (!(typeof d.state === \"string\" && typeof d.mode === \"string\")) return null;\nnode.status({fill:d.faulted ? \"red\" : \"green\", shape:\"dot\", text:label + [d.mode,d.state,d.playback].join(\" / \")});\nreturn msg;"
+  },
+  {
+    "id": "ed9e000000000016",
+    "g": "ed9e000000000012",
+    "z": "ed9e000000000004",
+    "type": "debug",
+    "name": "Machine detail",
+    "active": false,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "x": 805,
+    "y": 360,
+    "wires": []
+  },
+  {
+    "id": "ed9e000000000018",
+    "type": "tab",
+    "label": "02 · Equipment",
+    "disabled": false,
+    "info": "Live signals • Enable a Debug node briefly for full payloads. Speeds use metres per second."
+  },
+  {
+    "id": "ed9e000000000019",
+    "type": "comment",
+    "name": "Live signals • Enable a Debug node briefly for full payloads. Speeds use metres per second.",
+    "z": "ed9e000000000018",
+    "x": 390,
+    "y": 40,
+    "wires": []
+  },
+  {
+    "id": "ed9e00000000001a",
+    "type": "group",
+    "z": "ed9e000000000018",
+    "name": "Conveyor",
+    "style": {
+      "label": true,
+      "stroke": "#92a9bb",
+      "fill": "#f3f8fc"
+    },
+    "nodes": [
+      "ed9e00000000001b",
+      "ed9e00000000001c",
+      "ed9e00000000001d",
+      "ed9e00000000001e"
+    ],
+    "x": 34,
+    "y": 79,
+    "w": 892,
+    "h": 82
+  },
+  {
+    "id": "ed9e00000000001b",
+    "g": "ed9e00000000001a",
+    "z": "ed9e000000000018",
+    "type": "mqtt in",
+    "name": "Conveyor",
+    "broker": "ed9e000000000001",
+    "topic": "stack29/factory01/line01/IC-01/+/telemetry/conveyor/state",
+    "qos": "1",
+    "datatype": "utf8",
+    "nl": false,
+    "rap": true,
+    "rh": 0,
+    "inputs": 0,
+    "x": 150,
+    "y": 120,
+    "wires": [
+      [
+        "ed9e00000000001c"
+      ]
+    ]
+  },
+  {
+    "id": "ed9e00000000001c",
+    "g": "ed9e00000000001a",
+    "z": "ed9e000000000018",
+    "type": "subflow:ed9e000000000002",
+    "x": 340,
+    "y": 120,
+    "wires": [
+      [
+        "ed9e00000000001d"
+      ]
+    ]
+  },
+  {
+    "id": "ed9e00000000001d",
+    "g": "ed9e00000000001a",
+    "z": "ed9e000000000018",
+    "type": "function",
+    "name": "Actual / target",
+    "outputs": 1,
+    "x": 540,
+    "y": 120,
+    "wires": [
+      [
+        "ed9e00000000001e"
+      ]
+    ],
+    "func": "const p = msg.payload, d = p.data;\nconst label = p.instanceId.slice(0,8) + \" · \";\nif (!(Number.isFinite(d.speedMps) && Number.isFinite(d.targetMps))) return null;\nnode.status({fill:\"green\", shape:\"dot\", text:label + d.speedMps.toFixed(3)+\" / \"+d.targetMps.toFixed(3)+\" m/s\"});\nreturn msg;"
+  },
+  {
+    "id": "ed9e00000000001e",
+    "g": "ed9e00000000001a",
+    "z": "ed9e000000000018",
+    "type": "debug",
+    "name": "Conveyor detail",
+    "active": false,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "x": 805,
+    "y": 120,
+    "wires": []
+  },
+  {
+    "id": "ed9e000000000020",
+    "type": "group",
+    "z": "ed9e000000000018",
+    "name": "Encoder",
+    "style": {
+      "label": true,
+      "stroke": "#92a9bb",
+      "fill": "#f3f8fc"
+    },
+    "nodes": [
+      "ed9e000000000021",
+      "ed9e000000000022",
+      "ed9e000000000023",
+      "ed9e000000000024"
+    ],
+    "x": 34,
+    "y": 199,
+    "w": 892,
+    "h": 82
+  },
+  {
+    "id": "ed9e000000000021",
+    "g": "ed9e000000000020",
+    "z": "ed9e000000000018",
+    "type": "mqtt in",
+    "name": "Encoder",
+    "broker": "ed9e000000000001",
+    "topic": "stack29/factory01/line01/IC-01/+/telemetry/conveyor/encoder",
+    "qos": "1",
+    "datatype": "utf8",
+    "nl": false,
+    "rap": true,
+    "rh": 0,
+    "inputs": 0,
+    "x": 150,
+    "y": 240,
+    "wires": [
+      [
+        "ed9e000000000022"
+      ]
+    ]
+  },
+  {
+    "id": "ed9e000000000022",
+    "g": "ed9e000000000020",
+    "z": "ed9e000000000018",
+    "type": "subflow:ed9e000000000002",
+    "x": 340,
+    "y": 240,
+    "wires": [
+      [
+        "ed9e000000000023"
+      ]
+    ]
+  },
+  {
+    "id": "ed9e000000000023",
+    "g": "ed9e000000000020",
+    "z": "ed9e000000000018",
+    "type": "function",
+    "name": "ENC-01 count",
+    "outputs": 1,
+    "x": 540,
+    "y": 240,
+    "wires": [
+      [
+        "ed9e000000000024"
+      ]
+    ],
+    "func": "const p = msg.payload, d = p.data;\nconst label = p.instanceId.slice(0,8) + \" · \";\nif (!(Number.isSafeInteger(d.count))) return null;\nnode.status({fill:\"green\", shape:\"dot\", text:label + d.count+\" counts\"});\nreturn msg;"
+  },
+  {
+    "id": "ed9e000000000024",
+    "g": "ed9e000000000020",
+    "z": "ed9e000000000018",
+    "type": "debug",
+    "name": "Encoder detail",
+    "active": false,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "x": 805,
+    "y": 240,
+    "wires": []
+  },
+  {
+    "id": "ed9e000000000026",
+    "type": "group",
+    "z": "ed9e000000000018",
+    "name": "Motor",
+    "style": {
+      "label": true,
+      "stroke": "#92a9bb",
+      "fill": "#f3f8fc"
+    },
+    "nodes": [
+      "ed9e000000000027",
+      "ed9e000000000028",
+      "ed9e000000000029",
+      "ed9e00000000002a"
+    ],
+    "x": 34,
+    "y": 319,
+    "w": 892,
+    "h": 82
+  },
+  {
+    "id": "ed9e000000000027",
+    "g": "ed9e000000000026",
+    "z": "ed9e000000000018",
+    "type": "mqtt in",
+    "name": "Motor",
+    "broker": "ed9e000000000001",
+    "topic": "stack29/factory01/line01/IC-01/+/telemetry/motor/state",
+    "qos": "1",
+    "datatype": "utf8",
+    "nl": false,
+    "rap": true,
+    "rh": 0,
+    "inputs": 0,
+    "x": 150,
+    "y": 360,
+    "wires": [
+      [
+        "ed9e000000000028"
+      ]
+    ]
+  },
+  {
+    "id": "ed9e000000000028",
+    "g": "ed9e000000000026",
+    "z": "ed9e000000000018",
+    "type": "subflow:ed9e000000000002",
+    "x": 340,
+    "y": 360,
+    "wires": [
+      [
+        "ed9e000000000029"
+      ]
+    ]
+  },
+  {
+    "id": "ed9e000000000029",
+    "g": "ed9e000000000026",
+    "z": "ed9e000000000018",
+    "type": "function",
+    "name": "M-01 feedback",
+    "outputs": 1,
+    "x": 540,
+    "y": 360,
+    "wires": [
+      [
+        "ed9e00000000002a"
+      ]
+    ],
+    "func": "const p = msg.payload, d = p.data;\nconst label = p.instanceId.slice(0,8) + \" · \";\nif (!(Number.isFinite(d.motorRPM))) return null;\nnode.status({fill:\"green\", shape:\"dot\", text:label + Math.round(d.motorRPM)+\" rpm\"});\nreturn msg;"
+  },
+  {
+    "id": "ed9e00000000002a",
+    "g": "ed9e000000000026",
+    "z": "ed9e000000000018",
+    "type": "debug",
+    "name": "Motor detail",
+    "active": false,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "x": 805,
+    "y": 360,
+    "wires": []
+  },
+  {
+    "id": "ed9e00000000002c",
+    "type": "group",
+    "z": "ed9e000000000018",
+    "name": "Sensors",
+    "style": {
+      "label": true,
+      "stroke": "#92a9bb",
+      "fill": "#f3f8fc"
+    },
+    "nodes": [
+      "ed9e00000000002d",
+      "ed9e00000000002e",
+      "ed9e00000000002f",
+      "ed9e000000000030"
+    ],
+    "x": 34,
+    "y": 439,
+    "w": 892,
+    "h": 82
+  },
+  {
+    "id": "ed9e00000000002d",
+    "g": "ed9e00000000002c",
+    "z": "ed9e000000000018",
+    "type": "mqtt in",
+    "name": "Sensors",
+    "broker": "ed9e000000000001",
+    "topic": "stack29/factory01/line01/IC-01/+/telemetry/sensors/state",
+    "qos": "1",
+    "datatype": "utf8",
+    "nl": false,
+    "rap": true,
+    "rh": 0,
+    "inputs": 0,
+    "x": 150,
+    "y": 480,
+    "wires": [
+      [
+        "ed9e00000000002e"
+      ]
+    ]
+  },
+  {
+    "id": "ed9e00000000002e",
+    "g": "ed9e00000000002c",
+    "z": "ed9e000000000018",
+    "type": "subflow:ed9e000000000002",
+    "x": 340,
+    "y": 480,
+    "wires": [
+      [
+        "ed9e00000000002f"
+      ]
+    ]
+  },
+  {
+    "id": "ed9e00000000002f",
+    "g": "ed9e00000000002c",
+    "z": "ed9e000000000018",
+    "type": "function",
+    "name": "Last signal",
+    "outputs": 1,
+    "x": 540,
+    "y": 480,
+    "wires": [
+      [
+        "ed9e000000000030"
+      ]
+    ],
+    "func": "const p = msg.payload, d = p.data;\nconst label = p.instanceId.slice(0,8) + \" · \";\nif (!(typeof d.active===\"boolean\")) return null;\nnode.status({fill:\"green\", shape:\"dot\", text:label + p.equipmentId+(d.active?\" active\":\" inactive\")});\nreturn msg;"
+  },
+  {
+    "id": "ed9e000000000030",
+    "g": "ed9e00000000002c",
+    "z": "ed9e000000000018",
+    "type": "debug",
+    "name": "Sensors detail",
+    "active": false,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "x": 805,
+    "y": 480,
+    "wires": []
+  },
+  {
+    "id": "ed9e000000000032",
+    "type": "group",
+    "z": "ed9e000000000018",
+    "name": "Cylinder",
+    "style": {
+      "label": true,
+      "stroke": "#92a9bb",
+      "fill": "#f3f8fc"
+    },
+    "nodes": [
+      "ed9e000000000033",
+      "ed9e000000000034",
+      "ed9e000000000035",
+      "ed9e000000000036"
+    ],
+    "x": 34,
+    "y": 559,
+    "w": 892,
+    "h": 82
+  },
+  {
+    "id": "ed9e000000000033",
+    "g": "ed9e000000000032",
+    "z": "ed9e000000000018",
+    "type": "mqtt in",
+    "name": "Cylinder",
+    "broker": "ed9e000000000001",
+    "topic": "stack29/factory01/line01/IC-01/+/telemetry/rejector/state",
+    "qos": "1",
+    "datatype": "utf8",
+    "nl": false,
+    "rap": true,
+    "rh": 0,
+    "inputs": 0,
+    "x": 150,
+    "y": 600,
+    "wires": [
+      [
+        "ed9e000000000034"
+      ]
+    ]
+  },
+  {
+    "id": "ed9e000000000034",
+    "g": "ed9e000000000032",
+    "z": "ed9e000000000018",
+    "type": "subflow:ed9e000000000002",
+    "x": 340,
+    "y": 600,
+    "wires": [
+      [
+        "ed9e000000000035"
+      ]
+    ]
+  },
+  {
+    "id": "ed9e000000000035",
+    "g": "ed9e000000000032",
+    "z": "ed9e000000000018",
+    "type": "function",
+    "name": "CY-01 switches",
+    "outputs": 1,
+    "x": 540,
+    "y": 600,
+    "wires": [
+      [
+        "ed9e000000000036"
+      ]
+    ],
+    "func": "const p = msg.payload, d = p.data;\nconst label = p.instanceId.slice(0,8) + \" · \";\nif (!(typeof d.extended===\"boolean\" && typeof d.retracted===\"boolean\")) return null;\nnode.status({fill:\"green\", shape:\"dot\", text:label + (d.extended?\"extended\":d.retracted?\"home\":\"in transit\")});\nreturn msg;"
+  },
+  {
+    "id": "ed9e000000000036",
+    "g": "ed9e000000000032",
+    "z": "ed9e000000000018",
+    "type": "debug",
+    "name": "Cylinder detail",
+    "active": false,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "x": 805,
+    "y": 600,
+    "wires": []
+  },
+  {
+    "id": "ed9e000000000038",
+    "type": "tab",
+    "label": "03 · Production",
+    "disabled": false,
+    "info": "PLC-01 totals • Accepted plus confirmed rejects. Rates become available after five simulated seconds."
+  },
+  {
+    "id": "ed9e000000000039",
+    "type": "comment",
+    "name": "PLC-01 totals • Accepted plus confirmed rejects. Rates become available after five simulated seconds.",
+    "z": "ed9e000000000038",
+    "x": 390,
+    "y": 40,
+    "wires": []
+  },
+  {
+    "id": "ed9e00000000003a",
+    "type": "group",
+    "z": "ed9e000000000038",
+    "name": "Counters",
+    "style": {
+      "label": true,
+      "stroke": "#92a9bb",
+      "fill": "#f3f8fc"
+    },
+    "nodes": [
+      "ed9e00000000003b",
+      "ed9e00000000003c",
+      "ed9e00000000003d",
+      "ed9e00000000003e"
+    ],
+    "x": 34,
+    "y": 79,
+    "w": 892,
+    "h": 82
+  },
+  {
+    "id": "ed9e00000000003b",
+    "g": "ed9e00000000003a",
+    "z": "ed9e000000000038",
+    "type": "mqtt in",
+    "name": "Counters",
+    "broker": "ed9e000000000001",
+    "topic": "stack29/factory01/line01/IC-01/+/telemetry/production/metrics",
+    "qos": "1",
+    "datatype": "utf8",
+    "nl": false,
+    "rap": true,
+    "rh": 0,
+    "inputs": 0,
+    "x": 150,
+    "y": 120,
+    "wires": [
+      [
+        "ed9e00000000003c"
+      ]
+    ]
+  },
+  {
+    "id": "ed9e00000000003c",
+    "g": "ed9e00000000003a",
+    "z": "ed9e000000000038",
+    "type": "subflow:ed9e000000000002",
+    "x": 340,
+    "y": 120,
+    "wires": [
+      [
+        "ed9e00000000003d"
+      ]
+    ]
+  },
+  {
+    "id": "ed9e00000000003d",
+    "g": "ed9e00000000003a",
+    "z": "ed9e000000000038",
+    "type": "function",
+    "name": "Processed / pass / reject",
+    "outputs": 1,
+    "x": 540,
+    "y": 120,
+    "wires": [
+      [
+        "ed9e00000000003e"
+      ]
+    ],
+    "func": "const p = msg.payload, d = p.data;\nconst label = p.instanceId.slice(0,8) + \" · \";\nif (!([d.processed,d.accepted,d.rejected].every(Number.isSafeInteger))) return null;\nnode.status({fill:\"green\", shape:\"dot\", text:label + [d.processed,d.accepted,d.rejected].join(\" / \")});\nreturn msg;"
+  },
+  {
+    "id": "ed9e00000000003e",
+    "g": "ed9e00000000003a",
+    "z": "ed9e000000000038",
+    "type": "debug",
+    "name": "Counters detail",
+    "active": false,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "x": 805,
+    "y": 120,
+    "wires": []
+  },
+  {
+    "id": "ed9e000000000040",
+    "type": "group",
+    "z": "ed9e000000000038",
+    "name": "Rates",
+    "style": {
+      "label": true,
+      "stroke": "#92a9bb",
+      "fill": "#f3f8fc"
+    },
+    "nodes": [
+      "ed9e000000000041",
+      "ed9e000000000042",
+      "ed9e000000000043",
+      "ed9e000000000044"
+    ],
+    "x": 34,
+    "y": 199,
+    "w": 892,
+    "h": 82
+  },
+  {
+    "id": "ed9e000000000041",
+    "g": "ed9e000000000040",
+    "z": "ed9e000000000038",
+    "type": "mqtt in",
+    "name": "Rates",
+    "broker": "ed9e000000000001",
+    "topic": "stack29/factory01/line01/IC-01/+/telemetry/production/metrics",
+    "qos": "1",
+    "datatype": "utf8",
+    "nl": false,
+    "rap": true,
+    "rh": 0,
+    "inputs": 0,
+    "x": 150,
+    "y": 240,
+    "wires": [
+      [
+        "ed9e000000000042"
+      ]
+    ]
+  },
+  {
+    "id": "ed9e000000000042",
+    "g": "ed9e000000000040",
+    "z": "ed9e000000000038",
+    "type": "subflow:ed9e000000000002",
+    "x": 340,
+    "y": 240,
+    "wires": [
+      [
+        "ed9e000000000043"
+      ]
+    ]
+  },
+  {
+    "id": "ed9e000000000043",
+    "g": "ed9e000000000040",
+    "z": "ed9e000000000038",
+    "type": "function",
+    "name": "Accepted/min · reject %",
+    "outputs": 1,
+    "x": 540,
+    "y": 240,
+    "wires": [
+      [
+        "ed9e000000000044"
+      ]
+    ],
+    "func": "const p = msg.payload, d = p.data;\nconst label = p.instanceId.slice(0,8) + \" · \";\nif (!([d.throughputPerMinute,d.rejectPercent].every(v => v === null || Number.isFinite(v)))) return null;\nnode.status({fill:\"green\", shape:\"dot\", text:label + (d.throughputPerMinute?.toFixed(1) ?? \"—\")+\" / min · \"+(d.rejectPercent?.toFixed(1) ?? \"—\")+\"%\"});\nreturn msg;"
+  },
+  {
+    "id": "ed9e000000000044",
+    "g": "ed9e000000000040",
+    "z": "ed9e000000000038",
+    "type": "debug",
+    "name": "Rates detail",
+    "active": false,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "x": 805,
+    "y": 240,
+    "wires": []
+  },
+  {
+    "id": "ed9e000000000046",
+    "type": "group",
+    "z": "ed9e000000000038",
+    "name": "Inspection",
+    "style": {
+      "label": true,
+      "stroke": "#92a9bb",
+      "fill": "#f3f8fc"
+    },
+    "nodes": [
+      "ed9e000000000047",
+      "ed9e000000000048",
+      "ed9e000000000049",
+      "ed9e00000000004a"
+    ],
+    "x": 34,
+    "y": 319,
+    "w": 892,
+    "h": 82
+  },
+  {
+    "id": "ed9e000000000047",
+    "g": "ed9e000000000046",
+    "z": "ed9e000000000038",
+    "type": "mqtt in",
+    "name": "Inspection",
+    "broker": "ed9e000000000001",
+    "topic": "stack29/factory01/line01/IC-01/+/events/vision/inspection",
+    "qos": "1",
+    "datatype": "utf8",
+    "nl": false,
+    "rap": true,
+    "rh": 0,
+    "inputs": 0,
+    "x": 150,
+    "y": 360,
+    "wires": [
+      [
+        "ed9e000000000048"
+      ]
+    ]
+  },
+  {
+    "id": "ed9e000000000048",
+    "g": "ed9e000000000046",
+    "z": "ed9e000000000038",
+    "type": "subflow:ed9e000000000002",
+    "x": 340,
+    "y": 360,
+    "wires": [
+      [
+        "ed9e000000000049"
+      ]
+    ]
+  },
+  {
+    "id": "ed9e000000000049",
+    "g": "ed9e000000000046",
+    "z": "ed9e000000000038",
+    "type": "function",
+    "name": "CAM-01 verdict",
+    "outputs": 1,
+    "x": 540,
+    "y": 360,
+    "wires": [
+      [
+        "ed9e00000000004a"
+      ]
+    ],
+    "func": "const p = msg.payload, d = p.data;\nconst label = p.instanceId.slice(0,8) + \" · \";\nif (!(typeof d.productId===\"string\" && typeof d.result===\"string\")) return null;\nnode.status({fill:d.result===\"Pass\"?\"green\":\"yellow\", shape:\"dot\", text:label + d.productId+\" \"+d.result+(d.defect?\" · \"+d.defect:\"\")});\nreturn msg;"
+  },
+  {
+    "id": "ed9e00000000004a",
+    "g": "ed9e000000000046",
+    "z": "ed9e000000000038",
+    "type": "debug",
+    "name": "Inspection detail",
+    "active": false,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "x": 805,
+    "y": 360,
+    "wires": []
+  },
+  {
+    "id": "ed9e00000000004c",
+    "type": "group",
+    "z": "ed9e000000000038",
+    "name": "Product",
+    "style": {
+      "label": true,
+      "stroke": "#92a9bb",
+      "fill": "#f3f8fc"
+    },
+    "nodes": [
+      "ed9e00000000004d",
+      "ed9e00000000004e",
+      "ed9e00000000004f",
+      "ed9e000000000050"
+    ],
+    "x": 34,
+    "y": 439,
+    "w": 892,
+    "h": 82
+  },
+  {
+    "id": "ed9e00000000004d",
+    "g": "ed9e00000000004c",
+    "z": "ed9e000000000038",
+    "type": "mqtt in",
+    "name": "Product",
+    "broker": "ed9e000000000001",
+    "topic": "stack29/factory01/line01/IC-01/+/events/production/product",
+    "qos": "1",
+    "datatype": "utf8",
+    "nl": false,
+    "rap": true,
+    "rh": 0,
+    "inputs": 0,
+    "x": 150,
+    "y": 480,
+    "wires": [
+      [
+        "ed9e00000000004e"
+      ]
+    ]
+  },
+  {
+    "id": "ed9e00000000004e",
+    "g": "ed9e00000000004c",
+    "z": "ed9e000000000038",
+    "type": "subflow:ed9e000000000002",
+    "x": 340,
+    "y": 480,
+    "wires": [
+      [
+        "ed9e00000000004f"
+      ]
+    ]
+  },
+  {
+    "id": "ed9e00000000004f",
+    "g": "ed9e00000000004c",
+    "z": "ed9e000000000038",
+    "type": "function",
+    "name": "Tracked outcome",
+    "outputs": 1,
+    "x": 540,
+    "y": 480,
+    "wires": [
+      [
+        "ed9e000000000050"
+      ]
+    ],
+    "func": "const p = msg.payload, d = p.data;\nconst label = p.instanceId.slice(0,8) + \" · \";\nif (!(typeof d.productId===\"string\" && typeof d.outcome===\"string\")) return null;\nnode.status({fill:\"green\", shape:\"dot\", text:label + d.productId+\" \"+d.outcome});\nreturn msg;"
+  },
+  {
+    "id": "ed9e000000000050",
+    "g": "ed9e00000000004c",
+    "z": "ed9e000000000038",
+    "type": "debug",
+    "name": "Product detail",
+    "active": false,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "x": 805,
+    "y": 480,
+    "wires": []
+  },
+  {
+    "id": "ed9e000000000052",
+    "type": "tab",
+    "label": "04 · Alarms",
+    "disabled": false,
+    "info": "Fault history • Debug includes UTC timestamp, simulation time, equipment, alarm ID and description."
+  },
+  {
+    "id": "ed9e000000000053",
+    "type": "comment",
+    "name": "Fault history • Debug includes UTC timestamp, simulation time, equipment, alarm ID and description.",
+    "z": "ed9e000000000052",
+    "x": 390,
+    "y": 40,
+    "wires": []
+  },
+  {
+    "id": "ed9e000000000054",
+    "type": "group",
+    "z": "ed9e000000000052",
+    "name": "Alarm",
+    "style": {
+      "label": true,
+      "stroke": "#92a9bb",
+      "fill": "#f3f8fc"
+    },
+    "nodes": [
+      "ed9e000000000055",
+      "ed9e000000000056",
+      "ed9e000000000057",
+      "ed9e000000000058",
+      "ed9e000000000059"
+    ],
+    "x": 34,
+    "y": 79,
+    "w": 892,
+    "h": 142
+  },
+  {
+    "id": "ed9e000000000055",
+    "g": "ed9e000000000054",
+    "z": "ed9e000000000052",
+    "type": "mqtt in",
+    "name": "Alarm",
+    "broker": "ed9e000000000001",
+    "topic": "stack29/factory01/line01/IC-01/+/events/alarms/change",
+    "qos": "1",
+    "datatype": "utf8",
+    "nl": false,
+    "rap": true,
+    "rh": 0,
+    "inputs": 0,
+    "x": 150,
+    "y": 120,
+    "wires": [
+      [
+        "ed9e000000000056"
+      ]
+    ]
+  },
+  {
+    "id": "ed9e000000000056",
+    "g": "ed9e000000000054",
+    "z": "ed9e000000000052",
+    "type": "subflow:ed9e000000000002",
+    "x": 340,
+    "y": 120,
+    "wires": [
+      [
+        "ed9e000000000057"
+      ]
+    ]
+  },
+  {
+    "id": "ed9e000000000057",
+    "g": "ed9e000000000054",
+    "z": "ed9e000000000052",
+    "type": "function",
+    "name": "Raised or cleared?",
+    "outputs": 2,
+    "x": 540,
+    "y": 120,
+    "wires": [
+      [
+        "ed9e000000000058"
+      ],
+      [
+        "ed9e000000000059"
+      ]
+    ],
+    "func": "const p = msg.payload, d = p.data;\nconst label = p.instanceId.slice(0,8) + \" · \";\nif (![\"raised\",\"cleared\"].includes(d.action) || typeof d.alarm?.description !== \"string\") return null;\nconst raised = d.action === \"raised\";\nnode.status({fill:raised?\"red\":\"green\", shape:\"dot\", text:label + p.equipmentId+\" \"+d.action+\" · \"+d.alarm.description});\nreturn raised ? [msg,null] : [null,msg];"
+  },
+  {
+    "id": "ed9e000000000058",
+    "g": "ed9e000000000054",
+    "z": "ed9e000000000052",
+    "type": "debug",
+    "name": "Fault raised",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "x": 805,
+    "y": 120,
+    "wires": []
+  },
+  {
+    "id": "ed9e000000000059",
+    "g": "ed9e000000000054",
+    "z": "ed9e000000000052",
+    "type": "debug",
+    "name": "Fault cleared",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "x": 805,
+    "y": 180,
+    "wires": []
+  },
+  {
+    "id": "ed9e00000000005a",
+    "type": "group",
+    "z": "ed9e000000000052",
+    "name": "Active faults",
+    "style": {
+      "label": true,
+      "stroke": "#92a9bb",
+      "fill": "#f3f8fc"
+    },
+    "nodes": [
+      "ed9e00000000005b",
+      "ed9e00000000005c",
+      "ed9e00000000005d",
+      "ed9e00000000005e"
+    ],
+    "x": 34,
+    "y": 259,
+    "w": 892,
+    "h": 82
+  },
+  {
+    "id": "ed9e00000000005b",
+    "g": "ed9e00000000005a",
+    "z": "ed9e000000000052",
+    "type": "mqtt in",
+    "name": "Active faults",
+    "broker": "ed9e000000000001",
+    "topic": "stack29/factory01/line01/IC-01/+/telemetry/machine/faults",
+    "qos": "1",
+    "datatype": "utf8",
+    "nl": false,
+    "rap": true,
+    "rh": 0,
+    "inputs": 0,
+    "x": 150,
+    "y": 300,
+    "wires": [
+      [
+        "ed9e00000000005c"
+      ]
+    ]
+  },
+  {
+    "id": "ed9e00000000005c",
+    "g": "ed9e00000000005a",
+    "z": "ed9e000000000052",
+    "type": "subflow:ed9e000000000002",
+    "x": 340,
+    "y": 300,
+    "wires": [
+      [
+        "ed9e00000000005d"
+      ]
+    ]
+  },
+  {
+    "id": "ed9e00000000005d",
+    "g": "ed9e00000000005a",
+    "z": "ed9e000000000052",
+    "type": "function",
+    "name": "Current snapshot",
+    "outputs": 1,
+    "x": 540,
+    "y": 300,
+    "wires": [
+      [
+        "ed9e00000000005e"
+      ]
+    ],
+    "func": "const p = msg.payload, d = p.data;\nconst label = p.instanceId.slice(0,8) + \" · \";\nif (!(Array.isArray(d.active))) return null;\nnode.status({fill:d.active.length?\"red\":\"green\", shape:\"dot\", text:label + d.active.length+\" active\"});\nreturn msg;"
+  },
+  {
+    "id": "ed9e00000000005e",
+    "g": "ed9e00000000005a",
+    "z": "ed9e000000000052",
+    "type": "debug",
+    "name": "Active faults detail",
+    "active": false,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "x": 805,
+    "y": 300,
+    "wires": []
+  },
+  {
+    "id": "ed9e000000000060",
+    "type": "tab",
+    "label": "05 · Pneumatics",
+    "disabled": false,
+    "info": "CY-01 • Valve command to home after full extension. Mean of up to 20 observed cycles per instance."
+  },
+  {
+    "id": "ed9e000000000061",
+    "type": "comment",
+    "name": "CY-01 • Valve command to home after full extension. Mean of up to 20 observed cycles per instance.",
+    "z": "ed9e000000000060",
+    "x": 390,
+    "y": 40,
+    "wires": []
+  },
+  {
+    "id": "ed9e000000000062",
+    "type": "group",
+    "z": "ed9e000000000060",
+    "name": "Stroke",
+    "style": {
+      "label": true,
+      "stroke": "#92a9bb",
+      "fill": "#f3f8fc"
+    },
+    "nodes": [
+      "ed9e000000000063",
+      "ed9e000000000064",
+      "ed9e000000000065",
+      "ed9e000000000066"
+    ],
+    "x": 34,
+    "y": 79,
+    "w": 892,
+    "h": 82
+  },
+  {
+    "id": "ed9e000000000063",
+    "g": "ed9e000000000062",
+    "z": "ed9e000000000060",
+    "type": "mqtt in",
+    "name": "Stroke",
+    "broker": "ed9e000000000001",
+    "topic": "stack29/factory01/line01/IC-01/+/events/rejector/cycle",
+    "qos": "1",
+    "datatype": "utf8",
+    "nl": false,
+    "rap": true,
+    "rh": 0,
+    "inputs": 0,
+    "x": 150,
+    "y": 120,
+    "wires": [
+      [
+        "ed9e000000000064"
+      ]
+    ]
+  },
+  {
+    "id": "ed9e000000000064",
+    "g": "ed9e000000000062",
+    "z": "ed9e000000000060",
+    "type": "subflow:ed9e000000000002",
+    "x": 340,
+    "y": 120,
+    "wires": [
+      [
+        "ed9e000000000065"
+      ]
+    ]
+  },
+  {
+    "id": "ed9e000000000065",
+    "g": "ed9e000000000062",
+    "z": "ed9e000000000060",
+    "type": "function",
+    "name": "Latest / mean / count",
+    "outputs": 1,
+    "x": 540,
+    "y": 120,
+    "wires": [
+      [
+        "ed9e000000000066"
+      ]
+    ],
+    "func": "const p = msg.payload, d = p.data;\nconst label = p.instanceId.slice(0,8) + \" · \";\nif (!Number.isFinite(d.durationMs) || d.durationMs <= 0 ||\n    !Number.isSafeInteger(d.cycle) || d.cycle < 1) return null;\nconst rows = context.get(\"rows\") || [];\nconst i = rows.findIndex(r => r.id === p.instanceId);\nlet row = rows[i];\nif (row && (p.run < row.run || (p.run === row.run && d.cycle <= row.count))) return null;\nif (i >= 0) rows.splice(i,1);\nif (!row || row.run !== p.run) row = {id:p.instanceId, run:p.run, samples:[]};\nrow.samples.push(d.durationMs);\nrow.samples = row.samples.slice(-20);\nrow.count = d.cycle;\nrows.unshift(row);\ncontext.set(\"rows\",rows.slice(0,32));\nconst mean = Math.round(row.samples.reduce((a,b) => a+b,0)/row.samples.length);\nnode.status({fill:\"green\", shape:\"dot\", text:label+d.durationMs+\" / \"+mean+\" ms · #\"+row.count});\nmsg.payload = {...p, observedMeanMs:mean, samples:row.samples.length};\nreturn msg;"
+  },
+  {
+    "id": "ed9e000000000066",
+    "g": "ed9e000000000062",
+    "z": "ed9e000000000060",
+    "type": "debug",
+    "name": "Stroke detail",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "x": 805,
+    "y": 120,
+    "wires": []
+  },
+  {
+    "id": "ed9e000000000068",
+    "type": "group",
+    "z": "ed9e000000000060",
+    "name": "Run totals",
+    "style": {
+      "label": true,
+      "stroke": "#92a9bb",
+      "fill": "#f3f8fc"
+    },
+    "nodes": [
+      "ed9e000000000069",
+      "ed9e00000000006a",
+      "ed9e00000000006b",
+      "ed9e00000000006c"
+    ],
+    "x": 34,
+    "y": 199,
+    "w": 892,
+    "h": 82
+  },
+  {
+    "id": "ed9e000000000069",
+    "g": "ed9e000000000068",
+    "z": "ed9e000000000060",
+    "type": "mqtt in",
+    "name": "Run totals",
+    "broker": "ed9e000000000001",
+    "topic": "stack29/factory01/line01/IC-01/+/telemetry/production/metrics",
+    "qos": "1",
+    "datatype": "utf8",
+    "nl": false,
+    "rap": true,
+    "rh": 0,
+    "inputs": 0,
+    "x": 150,
+    "y": 240,
+    "wires": [
+      [
+        "ed9e00000000006a"
+      ]
+    ]
+  },
+  {
+    "id": "ed9e00000000006a",
+    "g": "ed9e000000000068",
+    "z": "ed9e000000000060",
+    "type": "subflow:ed9e000000000002",
+    "x": 340,
+    "y": 240,
+    "wires": [
+      [
+        "ed9e00000000006b"
+      ]
+    ]
+  },
+  {
+    "id": "ed9e00000000006b",
+    "g": "ed9e000000000068",
+    "z": "ed9e000000000060",
+    "type": "function",
+    "name": "Completed strokes",
+    "outputs": 1,
+    "x": 540,
+    "y": 240,
+    "wires": [
+      [
+        "ed9e00000000006c"
+      ]
+    ],
+    "func": "const p = msg.payload, d = p.data;\nconst label = p.instanceId.slice(0,8) + \" · \";\nif (!(Number.isSafeInteger(d.cycles))) return null;\nnode.status({fill:\"green\", shape:\"dot\", text:label + \"run \"+p.run+\" · \"+d.cycles+\" cycles\"});\nreturn msg;"
+  },
+  {
+    "id": "ed9e00000000006c",
+    "g": "ed9e000000000068",
+    "z": "ed9e000000000060",
+    "type": "debug",
+    "name": "Run totals detail",
+    "active": false,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "x": 805,
+    "y": 240,
+    "wires": []
+  }
+]

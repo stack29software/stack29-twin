@@ -1,0 +1,32 @@
+name: stack29-plc
+services:
+  bridge:
+    profiles: [plc]
+    build:
+      context: .
+      target: bridge
+    ports:
+      - "127.0.0.1:${PLC_PORT:-9082}:9082"
+    environment:
+      PLC_TOKEN: ${PLC_TOKEN:?Run pnpm plc:build}
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:9082/health').then(r=>process.exit(r.ok?0:1))"]
+      interval: 5s
+      start_period: 15s
+      timeout: 3s
+      retries: 3
+  openplc:
+    profiles: [plc]
+    build:
+      context: .
+      target: plc
+    depends_on:
+      - bridge
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://bridge:9082/health', timeout=2)"]
+      interval: 5s
+      start_period: 15s
+      timeout: 3s
+      retries: 3

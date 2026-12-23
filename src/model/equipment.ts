@@ -1,4 +1,5 @@
 import { panelHardware } from "./panelHardware";
+import { Group } from "three";
 import type { Layout, Point } from "../config";
 import {
   Parts,
@@ -172,19 +173,41 @@ export function cabinet(d: Layout, m: Palette, logo: HTMLImageElement) {
     base: [0, 0, 0],
     door: [-w / 2, h / 2, z],
     beacon: [w * 0.31, h, 0],
-    // Stationary rear datum for a future backplate switch on the closed shaft line.
+    // Fixed switch datum shares the closed door operator axis.
     QS01RearAxis: [d.panel.isolatorX, d.panel.isolator, -z],
   });
   p.group.rotation.y = d.cabinetAngle;
   p.box([0, 0.055, 0], [w - 0.024, 0.11, b - 0.024], slot, "paint", 0.006);
-  p.box([0, (h + 0.11) / 2, 0], [w, h - 0.11, b], 0xc1c8cd, "paint", 0.008);
-  p.box(
-    [0, (h + 0.11) / 2, z + 0.003],
-    [w - 0.009, h - 0.12, 0.006],
-    rubber,
-    "rubber",
-    0.002,
-  );
+  const mid = (h + 0.11) / 2;
+  p.box([0, mid, -z + 0.006], [w - 0.02, h - 0.13, 0.012], 0xc1c8cd, "paint");
+  for (const s of [-1, 1]) {
+    p.box(
+      [s * (w / 2 - 0.008), mid, 0],
+      [0.016, h - 0.11, b],
+      0xc1c8cd,
+      "paint",
+      0.004,
+    );
+    p.box(
+      [0, mid + s * ((h - 0.11) / 2 - 0.008), 0],
+      [w - 0.032, 0.016, b],
+      0xc1c8cd,
+      "paint",
+      0.003,
+    );
+    p.box(
+      [s * (w / 2 - 0.012), mid, z + 0.003],
+      [0.012, h - 0.12, 0.006],
+      rubber,
+      "rubber",
+    );
+    p.box(
+      [0, mid + s * ((h - 0.11) / 2 - 0.012), z + 0.003],
+      [w - 0.036, 0.012, 0.006],
+      rubber,
+      "rubber",
+    );
+  }
   const door = new Parts("CP-01-door", [0, 0, 0], m, {
     hinge: [-w / 2, h / 2, z + 0.007],
     QS01: [d.panel.isolatorX, d.panel.isolator, face],
@@ -224,7 +247,7 @@ export function cabinet(d: Layout, m: Palette, logo: HTMLImageElement) {
     aluminium,
     front,
   );
-  const cy = h - 0.329;
+  const cy = d.panel.hmi;
   door.box(
     [0, cy, face + 0.007],
     [0.407, 0.271, 0.016],
@@ -242,7 +265,14 @@ export function cabinet(d: Layout, m: Palette, logo: HTMLImageElement) {
     c.drawImage(logo, 24, 15.1, 464, 114);
   });
   door.decal([-0.214, h - 0.084, face + 0.001], 0.177, 0.05, plate);
-  p.group.add(door.finish());
+  const pivot = new Group();
+  pivot.name = "CP-01-hinge";
+  pivot.position.set(...d.service.doorPivot);
+  const carrier = new Group();
+  carrier.position.copy(pivot.position).negate();
+  carrier.add(door.finish());
+  pivot.add(carrier);
+  p.group.add(pivot);
   // Louvered side intake with folded edges.
   p.box(
     [w / 2 + 0.005, 0.39, 0],

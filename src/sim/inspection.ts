@@ -1,5 +1,10 @@
 import type { Layout } from "../config.ts";
-import { outcome, visionDefaults, type Observation } from "./vision.ts";
+import {
+  outcome,
+  probabilities,
+  visionDefaults,
+  type Observation,
+} from "./vision.ts";
 import {
   defects,
   jitter,
@@ -22,6 +27,7 @@ export interface InspectionRequest {
 export type InspectionStatus =
   "Pending" | "Pass" | "Fail" | "No read" | "Timeout" | "Error";
 export interface Verdict {
+  confidence?: number;
   detectedVariant?: string;
   observedBarcode?: string | null;
   status: Exclude<InspectionStatus, "Pending">;
@@ -160,10 +166,20 @@ export class SimulatedInspectionProvider implements InspectionProvider {
     );
     if (decision === "Error") return exception("Error", "Processing error");
     if (decision === "No read") return exception("No read", "Unreadable image");
+    // Relative image quality for the reported feature. Never expose the true
+    // defect or use confidence to decide the verdict.
+    const quality = probabilities(
+      this.d.inspectionModel,
+      decision === "Fail" ? (observed.defect ?? "Misaligned label") : null,
+      { ...image, severity: 1 },
+    );
+    const confidence =
+      quality.detection * (1 - quality.noRead) * (1 - quality.error);
     // A missed feature cannot leak through the auxiliary readback fields.
     if (decision === "Pass")
       return {
         status: "Pass",
+        confidence,
         expected: p.sku,
         observed: p.sku,
         defect: null,
@@ -173,6 +189,7 @@ export class SimulatedInspectionProvider implements InspectionProvider {
     if (observed.status === "Pass")
       return {
         status: "Fail",
+        confidence,
         defect: "Misaligned label",
         expected: "Label in tolerance",
         observed: "Outside tolerance",
@@ -181,6 +198,7 @@ export class SimulatedInspectionProvider implements InspectionProvider {
       };
     return {
       ...observed,
+      confidence,
       detectedVariant: image.appearance.variant,
       observedBarcode: image.appearance.barcode,
     };

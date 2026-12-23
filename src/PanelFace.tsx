@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from "react";
-import { useThree } from "@react-three/fiber";
+import { createPortal, useThree } from "@react-three/fiber";
+import type { Object3D } from "three";
 import { Vector3 } from "three";
 import { cellState } from "./sim/operator";
 import { machine as d } from "./config";
@@ -15,14 +16,18 @@ export const panelCenter = new Vector3(...d.enclosure).addScaledVector(
   outward,
   d.cabinet[2] / 2 + 0.0434,
 );
-panelCenter.y = d.cabinet[1] - 0.329;
+panelCenter.y = d.panel.hmi;
 
 export function PanelFace({
   runtime,
   open,
+  door,
+  cabinet,
 }: {
   runtime: Runtime;
   open: () => void;
+  door: Object3D;
+  cabinet: () => void;
 }) {
   const map = useMemo(() => texture(640, 360, () => {}), []);
   const gl = useThree((s) => s.gl);
@@ -38,6 +43,7 @@ export function PanelFace({
       const count = runtime.sim.history.production.accepted;
       const key = [
         mode,
+        i.QS01_Power,
         sku,
         i.SA01_Auto,
         m.actualHz.toFixed(1),
@@ -86,7 +92,11 @@ export function PanelFace({
       c.fillStyle = "#d9e5f1";
       c.font = "24px Arial";
       c.fillText(
-        "Stack29     /     Simulated controller     /     " +
+        "Stack29     /     " +
+          (runtime.sim.external
+            ? "OpenPLC controller"
+            : "Simulated controller") +
+          "     /     " +
           (i.SA01_Auto ? "Auto" : "Manual"),
         24,
         337,
@@ -103,9 +113,28 @@ export function PanelFace({
     };
   }, [runtime, map, invalidate, gl]);
   const { pitch, buttons, isolatorX, isolator, stop } = d.panel;
-  return (
+  return createPortal(
     <>
-      <group position={d.enclosure} rotation-y={d.cabinetAngle}>
+      <group>
+        <mesh
+          position={[d.cabinet[0] / 2 - 0.059, 0.866, d.cabinet[2] / 2 + 0.07]}
+          onPointerOver={() => {
+            gl.domElement.style.cursor = "pointer";
+          }}
+          onPointerOut={() => {
+            gl.domElement.style.cursor = "";
+          }}
+          onClick={(e) => {
+            if (e.delta < 5 && e.button === 0) {
+              e.stopPropagation();
+              gl.domElement.style.cursor = "";
+              cabinet();
+            }
+          }}
+        >
+          <planeGeometry args={[0.068, 0.239]} />
+          <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+        </mesh>
         {(
           [
             ["SA01", -1.5 * pitch, buttons, 0.052, 0.028],
@@ -141,8 +170,7 @@ export function PanelFace({
       </group>
       <mesh
         name="HMI-01"
-        position={panelCenter}
-        rotation-y={d.cabinetAngle}
+        position={[0, panelCenter.y, d.cabinet[2] / 2 + 0.0434]}
         onPointerOver={() => {
           gl.domElement.style.cursor = "pointer";
         }}
@@ -159,6 +187,7 @@ export function PanelFace({
         <planeGeometry args={[0.339, 0.191]} />
         <meshBasicMaterial map={map} />
       </mesh>
-    </>
+    </>,
+    door,
   );
 }

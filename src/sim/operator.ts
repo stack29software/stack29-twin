@@ -123,6 +123,7 @@ export interface TrendPoint {
   actual: number;
 }
 export interface ControllerStatus {
+  external: boolean;
   cellState: string;
   extensionEstimate: number;
   limits: Layout["operatorLimits"];
@@ -225,7 +226,9 @@ export class AlarmHistory {
     }
     if (seq?.fault && !this.sequence) {
       const reason = seq.fault;
-      const [id, signals] = reason.includes("ressure")
+      const [id, signals] = reason === "PLC communication lost"
+        ? ["PLC-01", "Controller link"]
+        : reason.includes("ressure")
         ? ["PS-01", "PS01_PressureAvailable"]
         : reason.includes("Guard")
           ? ["GS-01", "GS01_GuardClosed"]
@@ -523,6 +526,7 @@ export function localOperator(sim: Simulation): OperatorPort {
       const q = sim.sequence,
         v = sim.history.vision;
       return {
+        external: sim.external,
         cellState: cellState(q, inputs, fault ? "Faulted" : mode),
         extensionEstimate: sim.history.extensionEstimate,
         limits: { ...d.operatorLimits },

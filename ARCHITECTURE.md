@@ -8,6 +8,10 @@ The Vite entry in `src/main.tsx` mounts the React component in `src/DigitalTwin.
 
 ## Geometry and lifetime
 
+The engineering sidebar and interior geometry load on demand. A three.js hinge carrier preserves the CP-01-door coordinate system, including its interactive HMI plane. The panel attaches the cabinet and signal overlays to existing scene objects and releases their materials, geometries and textures on exit. Rendering remains demand-driven through the runtime. Hinge and lid motion invalidate the shadow map until settled. Optical acquisition hides engineering traces. The PLC and MQTT indicators read the existing client sessions. Network view checks local editor reachability only in edge mode.
+
+Plant auxiliaries advance under the existing fixed-step clock in `src/sim/services.ts`. The controller has no access to the load calculation, visual equipment or auxiliary estimates. Outfeed geometry uses the latest discharged pack's appearance and belt offset. This visual continuation is excluded from inventory.
+
 - `src/config.ts` derives mounting coordinates from one design configuration. Change these before constructing the scene.
 - `src/model/parts.ts` builds local geometry, projects surface grain in metres, merges static geometry by finish within an assembly and instances hex heads. Material instances and generated maps are shared. Small lettering and hazard markings use local canvas maps.
 - `src/model/conveyor.ts` builds the frame, guided belt, roller wraps, glands and photoeye pairs. `src/model/equipment.ts` builds the drive and cabinet. `src/model/cell.ts` adds the inspection and rejection equipment. `src/model/pack.ts` lazily caches at most eight instanced print batches per recipe. Packs share intact or crushed geometry. Changing recipes releases the old batches.
@@ -32,7 +36,19 @@ The engine in `src/sim/engine.ts` is synchronous TypeScript. Its accumulator con
 
 `src/OperatorPanel.tsx` presents a single responsive React interface. It refreshes copied readings every 150 ms and requests locally updated values immediately on edits. Navigation affects only panel state. The only plant command route is the typed `OperatorPort` in `src/sim/operator.ts`. Demo reset, reduced-motion playback and development tools are separate from operator commands.
 
-For a future external controller, put communication behind the port and replace the local scan implementation at the process-image boundary. Map the logical signals in [IO.md](IO.md), preserve scan order and units, and supply accepted setpoints, edge counts and alarm acknowledgement state from the controller. Define command identifiers, timeout behaviour and stale-data handling in that later integration. No gateway or external transport runs here.
+For a future external controller, put communication behind the port and replace the local scan implementation at the process-image boundary. Map the logical signals in [IO.md](IO.md), preserve scan order and units, and supply accepted setpoints, edge counts and alarm acknowledgement state from the controller. Define command identifiers, timeout behaviour and stale-data handling in that later integration.
+
+## Optional edge monitoring
+
+Only `?mode=edge` mounts the lazy `src/edge/EdgeStatus.tsx` component. It owns the MQTT session for that tab. The optional `Simulation.onUpdate` observer runs after history sampling and on playback changes. It preserves one-scan pulses without polling the scene or copying HMI trends. The browser adapter schedules continuous telemetry on wall time and defers MQTT writes until the current scan batch returns. It never subscribes or sends operator requests. Other simulation instances, including shift workers, have no observer.
+
+The existing Vite dev and preview servers supply the local publishing credential on request. Static builds contain no local credentials. See the [architecture diagram and contracts](infrastructure/edge/README.md).
+
+## Optional external control
+
+The viewer loads `src/plc/PlcStatus.tsx` only for `controller=openplc`. The link handles wall time, pause, visibility, loss and reset. Only the browser adapter knows the WebSocket wire format. The bridge exposes a virtual Modbus rack to the Structured Text program. The [commissioning guide](infrastructure/openplc/README.md) describes its timing, ownership, addressing and limits.
+
+In external mode `Simulation.beginExchange` samples the process image and consumes a command once. A matching `ControllerReport` lets `completeExchange` mirror the PLC events, resolve any camera request against the current plant and advance the shared mechanics once. Local scan batching is disabled. The same operator interface, independent inventory measurements and optional telemetry observe the result. A second runtime can implement this exchange without changing the scene. Shadow mode instead sends copies after local decisions, compares outputs asynchronously and leaves the TypeScript controller in charge.
 
 ## Inspection boundary
 

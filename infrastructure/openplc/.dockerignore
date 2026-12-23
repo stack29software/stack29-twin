@@ -1,0 +1,5 @@
+*
+!generated/
+!modbus.json
+!bridge.mjs
+!Dockerfile

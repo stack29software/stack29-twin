@@ -1,5 +1,6 @@
 import { encoder, gantry, rejection, chute } from "./cell";
 import { motion } from "./motion";
+import { field, transfer } from "./field";
 import { bounds } from "../camera";
 import * as T from "three";
 import { machine as d } from "../config";
@@ -19,6 +20,9 @@ export function installation(cabinetLogo: HTMLImageElement) {
     gantry(m),
     rejection(m),
     chute(m),
+    field(m),
+    transfer(-1, m),
+    transfer(1, m),
   );
   root.updateMatrixWorld(true);
   const boxes = bounds(root);
@@ -140,7 +144,7 @@ export function disposeModel(group: T.Group) {
     if (o instanceof T.Sprite) {
       o.material.map?.dispose();
       o.material.dispose();
-    } else if (o instanceof T.Mesh || o instanceof T.LineSegments) {
+    } else if (o instanceof T.Mesh || o instanceof T.Line) {
       geometries.add(o.geometry);
       materials.add(o.material);
       if (o instanceof T.InstancedMesh) o.dispose();

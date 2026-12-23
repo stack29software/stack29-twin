@@ -2,7 +2,15 @@ import { OperatorPanel } from "./OperatorPanel";
 import { Challenge } from "./Challenge";
 import { Diagnostics } from "./Diagnostics";
 import { Runtime, views, type View } from "./runtime";
-import { Component, useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  Component,
+  lazy,
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 
 import { Canvas } from "@react-three/fiber";
 import { Scene, type Navigation } from "./Scene";
@@ -68,11 +76,32 @@ class WebGLBoundary extends Component<
 }
 
 const params = new URLSearchParams(location.search);
+const Engineering = lazy(() => import("./engineering/Engineering"));
+const plc = params.get("controller") === "openplc";
+const execution = !plc
+  ? "local"
+  : params.get("shadow") === "1"
+    ? "shadow"
+    : params.get("empty") === "1"
+      ? "commissioning"
+      : "external";
+const PlcStatus = lazy(() =>
+  import("./plc/PlcStatus").catch(() => ({
+    default: () => <span className="surface debugToggle">PLC unavailable</span>,
+  })),
+);
+const EdgeStatus = lazy(() =>
+  import("./edge/EdgeStatus").catch(() => ({
+    default: () => <span className="surface debugToggle">Edge offline</span>,
+  })),
+);
 const initial = params.get("quality");
 const levels = Object.keys(presets) as Quality[];
 const mm = (n: number) => Math.round(n * 1000).toLocaleString("en-GB") + " mm";
 export function DigitalTwin() {
-  const [runtime] = useState(() => new Runtime(params.get("stress") === "1"));
+  const [runtime] = useState(
+    () => new Runtime(params.get("stress") === "1", execution),
+  );
   useEffect(() => {
     if (params.get("stats") === "1") {
       Object.assign(window, { twinReview: runtime });
@@ -84,7 +113,15 @@ export function DigitalTwin() {
   const diagnostics = params.get("debug") === "1";
   const regular =
     !diagnostics && params.get("stats") !== "1" && params.get("stress") !== "1";
-  const [expanded, setExpanded] = useState(diagnostics);
+  const [engineering, setEngineering] = useState(params.get("engineering"));
+  const [expanded, setExpanded] = useState(diagnostics && engineering === null);
+  function enterEngineering() {
+    setExpanded(false);
+    setPanel(null);
+    if (runtime.sample) selectView("Overview");
+    runtime.clearPreview();
+    setEngineering("electrical");
+  }
   const [reduced, setReduced] = useState(
     () => window.matchMedia("(prefers-reduced-motion: reduce)").matches,
   );
@@ -117,6 +154,7 @@ export function DigitalTwin() {
   const resumeAfterSample = useRef(false);
   function selectView(view: View) {
     setPanel(null);
+    if (view === "Control cabinet") runtime.doorOpen = false;
     // Only undo a pause introduced by the Packaging shortcut.
     if (view === "Packaging" && !runtime.sample)
       resumeAfterSample.current = runtime.sim.status === "Running";
@@ -135,6 +173,8 @@ export function DigitalTwin() {
     inspect(false);
   }
   function inspect(showRecipes: boolean, returnFocus = false) {
+    runtime.doorOpen = false;
+    runtime.refresh();
     if (!runtime.sim.state.inputs.QS01_Power) {
       selectView("Control cabinet");
       return;
@@ -190,9 +230,9 @@ export function DigitalTwin() {
     function escape(e: KeyboardEvent) {
       if (e.key !== "Escape") return;
       if (menus.current?.contains(document.activeElement)) {
-        menus.current.querySelector<HTMLButtonElement>(
-          'button[aria-expanded="true"]',
-        )?.focus();
+        menus.current
+          .querySelector<HTMLButtonElement>('button[aria-expanded="true"]')
+          ?.focus();
       }
       setPanel(null);
     }
@@ -209,7 +249,16 @@ export function DigitalTwin() {
     };
   }, []);
   return (
-    <main className={expanded ? "twin inspecting" : "twin"} ref={container}>
+    <main
+      className={
+        engineering !== null
+          ? "twin inspecting engineering"
+          : expanded
+            ? "twin inspecting"
+            : "twin"
+      }
+      ref={container}
+    >
       <div className="viewport" inert={hmi !== "closed"}>
         <WebGLBoundary>
           <Canvas
@@ -227,6 +276,13 @@ export function DigitalTwin() {
             aria-label="Simulated 3D conveyor installation. Drag to orbit, pinch or scroll to zoom."
           >
             <Scene
+              cabinet={() => {
+                if (engineering === null) enterEngineering();
+                else {
+                  runtime.doorOpen = !runtime.doorOpen;
+                  runtime.refresh();
+                }
+              }}
               open={open}
               runtime={runtime}
               exploring={setExploring}
@@ -313,6 +369,9 @@ export function DigitalTwin() {
                     </button>
                   ))}
                 </div>
+                <button className="hmiChoice" onClick={enterEngineering}>
+                  Engineering views <span aria-hidden="true">↗</span>
+                </button>
                 <button
                   className="hmiChoice"
                   onClick={() => {
@@ -347,13 +406,25 @@ export function DigitalTwin() {
             )}
           </div>
         </header>
-        {regular && <Challenge sim={runtime.sim} edit={() => inspect(true)} />}
+        {regular && !params.has("engineering") && (
+          <Challenge sim={runtime.sim} edit={() => inspect(true)} />
+        )}
+        {plc && (
+          <Suspense fallback={null}>
+            <PlcStatus runtime={runtime} />
+          </Suspense>
+        )}
+        {params.get("mode") === "edge" && (
+          <Suspense fallback={null}>
+            <EdgeStatus runtime={runtime} />
+          </Suspense>
+        )}
         {!expanded && params.get("stats") === "1" && (
           <pre className="stats" ref={setStats}>
             Idle
           </pre>
         )}
-        {diagnostics && (
+        {diagnostics && engineering === null && (
           <button
             className="surface debugToggle"
             aria-expanded={expanded}
@@ -376,7 +447,8 @@ export function DigitalTwin() {
         <footer>
           <div className={exploring ? "caption hidden" : "caption"}>
             <div className="eyebrow">
-              <b>IC-01</b> Local simulation
+              <b>IC-01</b>{" "}
+              {runtime.sim.external ? "OpenPLC simulation" : "Local simulation"}
             </div>
             <h1>Inspection cell</h1>
             <div className="dimensions">
@@ -436,6 +508,21 @@ export function DigitalTwin() {
         />
       )}
       {expanded && <Diagnostics runtime={runtime} stats={setStats} />}
+      {engineering !== null && (
+        <Suspense fallback={<div>Loading instruments…</div>}>
+          <Engineering
+            runtime={runtime}
+            initial={engineering}
+            inert={hmi !== "closed"}
+            close={() => {
+              runtime.doorOpen = false;
+              setEngineering(null);
+              selectView("Overview");
+              viewButton.current?.focus();
+            }}
+          />
+        </Suspense>
+      )}
     </main>
   );
 }

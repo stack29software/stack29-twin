@@ -1,0 +1,64 @@
+.twin .edge {
+  position: absolute;
+  right: var(--gap);
+  top: calc(max(var(--gap), env(safe-area-inset-top)) + 62px);
+  z-index: 1;
+  font-size: 12px;
+  color: #284054;
+}
+.twin .edge > button {
+  height: 32px;
+  margin-left: auto;
+  font-weight: 620;
+  padding: 0 11px;
+}
+.twin .edge i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #be600a;
+}
+.twin .edge i[data-online="true"] {
+  background: #108361;
+}
+.twin .edgeDetails {
+  margin-top: 6px;
+  padding: 15px;
+  width: min(275px, 70vw);
+  max-height: calc(100dvh - 210px);
+  overflow: auto;
+  user-select: text;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.twin .edgeDetails dl {
+  display: grid;
+  grid-template-columns: 1fr auto;
+}
+.twin .edgeDetails dd {
+  text-align: right;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.twin .edgeDetails code {
+  display: block;
+  font-size: 11px;
+}
+.twin .edgeDetails button {
+  width: 100%;
+  background: #182d40;
+  color: white;
+  height: 34px;
+  border-radius: 8px;
+}
+@media (max-width: 960px) and (orientation: landscape),
+  (min-width: 721px) and (max-width: 960px) {
+  .twin .challenge ~ .edge {
+    top: calc(var(--gap) + 114px);
+  }
+}
+@media (max-height: 480px) {
+  .twin .edgeDetails {
+    max-height: calc(100dvh - 220px);
+  }
+}

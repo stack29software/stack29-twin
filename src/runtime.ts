@@ -1,4 +1,7 @@
 import type { Overlays } from "./model/trackingOverlay";
+import type { Group } from "three";
+import type { Diagnostics } from "./edge/connection";
+import type { LinkStatus } from "./plc/link";
 import { localOperator, type OperatorPort } from "./sim/operator";
 import { Simulation } from "./sim/engine";
 import type { InspectionRequest } from "./sim/inspection";
@@ -14,10 +17,25 @@ export const views = [
   "Encoder",
   "Packaging",
 ] as const;
-export type View = (typeof views)[number];
+export type View =
+  | (typeof views)[number]
+  | "Cabinet interior"
+  | "Drive keypad"
+  | "I/O rack"
+  | "Air supply"
+  | "Vision hardware";
 
 // Browser adapter only. The standalone engine never reads a wall clock.
 export class Runtime {
+  root?: Group;
+  doorOpen = false;
+  engineeringPaint?: () => void;
+  plc?: LinkStatus;
+  mqtt?: Diagnostics;
+  disconnectPlc?: () => void;
+  toggleMqtt?: () => void;
+  mqttSuspended = false;
+  engineeringPick?: (id: string) => void;
   readonly sim: Simulation;
   readonly operator: OperatorPort;
   overlays: Overlays = {
@@ -81,20 +99,30 @@ export class Runtime {
     if (this.view === "Packaging") this.preset?.("Overview");
   }
   private paint?: () => void;
+  get sceneReady() {
+    return !!this.paint;
+  }
   private last = 0;
   private scans = 0;
   private cost = 0;
   private frame = 0;
   private reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
-  constructor(stress = false) {
+  constructor(stress = false, execution: Simulation["execution"] = "local") {
     this.sim = new Simulation(
       stress ? layout({ ...dimensions, feedSeconds: 0.1 }) : machine,
+      undefined,
+      undefined,
+      execution,
     );
     this.operator = localOperator(this.sim);
     this.preview.width = 640;
     this.preview.height = 480;
     this.sim.inspection.onAcquire = (request) => {
-      if (this.sim.state.inputs.QS01_Power) {
+      if (
+        this.sim.state.inputs.QS01_Power &&
+        !this.sim.services.visionTrip &&
+        this.sim.services.cameraConnected
+      ) {
         this.capture = request;
         this.captureTravel = this.sim.state.mechanical.travel;
       }
@@ -151,6 +179,7 @@ export class Runtime {
         (n && button) ||
         introduced !== sim.state.introduced ||
         this.capture ||
+        sim.state.inputs.Inspection_ResultAvailable ||
         revision !== sim.station.revision ||
         red !== o.StackLight_Red ||
         valve !== o.SV01_Extend ||

@@ -82,7 +82,7 @@ export function Diagnostics({
   return (
     <aside aria-label="Development diagnostics" className="diagnostics">
       <div className="diagHeading">
-        <strong>Local simulated controller</strong>
+        <strong>{sim.external ? "OpenPLC controller" : "Local simulated controller"}</strong>
         <span>{s.mode}</span>
       </div>
       <ShiftPanel sim={sim} />

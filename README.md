@@ -1,5 +1,11 @@
 # Stack29 digital twin
 
+Click the cabinet handle or select **Engineering views** in the camera menu. Open [the standalone cabinet](http://127.0.0.1:5173/?engineering=electrical) or [the OpenPLC cabinet with MQTT](http://127.0.0.1:5173/?controller=openplc&mode=edge&engineering=electrical). The [engineering walkthrough](ENGINEERING.md) covers all eight views, signal tracing and fault recovery.
+
+For **OpenPLC control**, run `pnpm dev:plc` after installation. Open the [live simulated cell with MQTT](http://127.0.0.1:5173/?controller=openplc&mode=edge&debug=1), wait for **OpenPLC · Control · Online** and select **Start**. It starts empty and stopped. See the [commissioning guide and register map](infrastructure/openplc/README.md) for shadow comparison, empty-belt operation and recovery.
+
+The default viewer and `?mode=simulation` run entirely in the browser. For optional local MQTT monitoring, run `pnpm dev:edge` after installation and open [edge mode](http://127.0.0.1:5173/?mode=edge) alongside the [standalone viewer](http://127.0.0.1:5173/) and [Node-RED](http://127.0.0.1:1880/). See the [Phase 3 setup, demonstration and MQTT contracts](infrastructure/edge/README.md). Both modes use the same simulator and HMI.
+
 The regular viewer opens with the production challenge. Select **Close**, choose **Open HMI** in the camera dropdown, open **Recipes**, edit the controls, select **Apply**, then **Return to 3D** and **Run simulation**. Each attempt compares the applied settings with the standard eight-hour shift under the same seeded conditions. The percentage is the change in net contribution relative to standard. A higher result only wins if the operating limits are met. **Last result** recalls the latest completed attempt until reload. Diagnostics and performance views skip the challenge.
 
 ## Accelerated evaluation
@@ -17,7 +23,7 @@ node --input-type=module -e "import {scenario} from './src/sim/scenario.ts'; imp
 - Illustrative eligibility limits in `src/sim/scenario.ts` allow at most 0.5% defective dispatches, zero unverified dispatches, at least 98% valid completed inspections, 1,200 good dispatches per hour and at most 25% downtime. Short samples can fail on one escape. Open faults, discrepancies, incomplete shifts and unreconciled inventory fail. In-process packs earn nothing. Development seeds are selectable. Future ranking must enforce trusted configurations and fixed seeds independently.
 - `src/sim/finance.ts` uses pence. Good dispatches earn incremental contribution after ordinary variable costs. Collection incurs unrecovered product and disposal cost. Escapes incur expected incident cost. Restarts exclude initial running, extensions incur a provision at first movement, and full-bin recovery consumes labour. These allowances are illustrative, with no extra lost-output charge or failure prediction. Shift net allocates annual operating cost across shifts. Annual projections use pre-allocation contribution and deduct annual operating costs once. Capital applies separately. Projections assume 250 equivalent runs with sufficient demand, even for short diagnostics.
 
-CV-01 runs locally in WebGL 2 with six Orrivale wafer packs already in motion. PE-01 begins occupied. The first new PE-02 detection is about 0.24 s into the run. The live cabinet display opens an eight-screen operator panel. The controller is a TypeScript simulation. No external PLC, network or safety functions are involved.
+By default CV-01 runs locally in WebGL 2 with six Orrivale wafer packs already in motion. PE-01 begins occupied. The first new PE-02 detection is about 0.24 s into the run. The live cabinet display opens an eight-screen operator panel. The default TypeScript controller works offline. All modes simulate machinery and provide no safety function.
 
 ## Run locally
 

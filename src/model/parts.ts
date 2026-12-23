@@ -162,12 +162,18 @@ export class Parts {
       ),
     );
   }
-  hose(points: Point[], r: number, color: number) {
+  hose(points: Point[], r: number, color: number, samplesPerPoint = 3) {
     const curve = new T.CatmullRomCurve3(
       points.map((p) => new T.Vector3(...p)),
     );
     this.add(
-      new T.TubeGeometry(curve, points.length * 3, r, r < 0.008 ? 6 : 8, false),
+      new T.TubeGeometry(
+        curve,
+        points.length * samplesPerPoint,
+        r,
+        r < 0.008 ? 6 : 8,
+        false,
+      ),
       zero,
       color,
       "rubber",

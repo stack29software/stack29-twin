@@ -1,0 +1,71 @@
+name: stack29-edge
+x-service: &service
+  restart: unless-stopped
+  logging:
+    options:
+      max-size: 5m
+      max-file: "3"
+
+services:
+  mosquitto:
+    <<: *service
+    image: eclipse-mosquitto:2.0.23
+    user: "1883:1883"
+    ports:
+      - "127.0.0.1:${MQTT_PORT:-1883}:1883"
+      - "127.0.0.1:${WS_PORT:-9001}:9001"
+    environment:
+      PUBLISH_PASSWORD: ${PUBLISH_PASSWORD:?Run pnpm edge:init}
+      MONITOR_PASSWORD: ${MONITOR_PASSWORD:?Run pnpm edge:init}
+    volumes:
+      - ./mosquitto:/etc/edge:ro
+      - broker-data:/mosquitto/data
+    command:
+      - sh
+      - -ec
+      - |
+        umask 077
+        cp /etc/edge/*.acl /tmp/
+        chmod 600 /tmp/*.acl
+        mosquitto_passwd -b -c /tmp/publish twin "$$PUBLISH_PASSWORD"
+        mosquitto_passwd -b -c /tmp/monitor monitor "$$MONITOR_PASSWORD"
+        exec mosquitto -c /etc/edge/mosquitto.conf
+    healthcheck:
+      test: ["CMD-SHELL", 'mosquitto_sub -h 127.0.0.1 -u monitor -P "$$MONITOR_PASSWORD" -t "\$$SYS/broker/version" -C 1 -W 3 && nc -z 127.0.0.1 9001']
+      interval: 10s
+      start_period: 5s
+      timeout: 5s
+      retries: 3
+
+  node-red:
+    <<: *service
+    image: nodered/node-red:5.0.12
+    depends_on:
+      mosquitto:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${EDITOR_PORT:-1880}:1880"
+    environment:
+      MONITOR_PASSWORD: ${MONITOR_PASSWORD:?Run pnpm edge:init}
+      CREDENTIAL_SECRET: ${CREDENTIAL_SECRET:?Run pnpm edge:init}
+      FLOWS: stack29.json
+    volumes:
+      - editor-data:/data
+      - ./node-red:/seed:ro
+    entrypoint: ["sh", "-ec"]
+    command:
+      - |
+        if [ ! -e /data/stack29.json ]; then
+          cp -n /seed/credentials.json /data/stack29_cred.json
+          cp -n /seed/flows.json /data/stack29.json
+        fi
+        exec ./entrypoint.sh --settings /seed/settings.js
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:1880/flows').then(r=>{if(!r.ok)process.exit(1)})"]
+      interval: 10s
+      start_period: 10s
+      timeout: 5s
+      retries: 3
+volumes:
+  broker-data:
+  editor-data:

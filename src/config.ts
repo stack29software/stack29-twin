@@ -177,7 +177,7 @@ export const dimensions: Dimensions = {
   beltThickness: 0.004,
   rail: 0.045,
   footHeight: 0.104,
-  cabinet: [0.72, 1.58, 0.395],
+  cabinet: [1, 1.58, 0.395],
 };
 export const productionScenario: Dimensions = {
   ...dimensions,
@@ -407,6 +407,14 @@ export function layout(d: Dimensions) {
     { x: reject, y: 0.375, z: binZ + 0.095, half: 0.207, axis: "x" },
   ];
   const drive: Point = [end, axis, side + rail / 2 + 0.047];
+  // CP-01. The control rack ends at the divider. The drive mounts directly
+  // to the backplate in the right-hand power bay, clear of the DIN rails.
+  const railHeights = [1.355, 1.085, 0.817, 0.528, 0.25];
+  const sideDuct = d.cabinet[0] / 2 - 0.055;
+  const divider = 0.184;
+  const controlOffset = -0.13;
+  const driveX = 0.31,
+    driveY = 0.78;
   const enclosure: Point = [-length / 2 - 0.11, 0, 1.158];
   return {
     ...d,
@@ -433,8 +441,9 @@ export function layout(d: Dimensions) {
       lamps: 1.038,
       buttons: 0.94,
       stop: 0.806,
-      isolator: d.cabinet[1] - 0.329,
-      isolatorX: d.cabinet[0] / 2 - 0.084,
+      hmi: d.cabinet[1] - 0.329,
+      isolator: railHeights[0],
+      isolatorX: sideDuct - 0.095,
       doorThickness: 0.02,
       legend: {
         width: 0.052,
@@ -450,6 +459,55 @@ export function layout(d: Dimensions) {
     trayZ,
     trayY,
     cabinetAngle,
+    service: {
+      doorAngle: -2.03,
+      lidAngle: 1.38,
+      binTravel: 0.63,
+      transferLength: 0.41,
+      backplate: -d.cabinet[2] / 2 + 0.035,
+      doorPivot: [
+        -d.cabinet[0] / 2,
+        d.cabinet[1] / 2,
+        d.cabinet[2] / 2 + 0.007,
+      ] as Point,
+      railHeights,
+      sideDuct,
+      divider,
+      controlOffset,
+      driveX,
+      driveY,
+      ductWidth: 0.048,
+      ductHeights: [1.495, 1.222, 0.953, 0.676, 0.367],
+      isolatorSize: [0.082, 0.083, 0.125] as Point,
+      // Rail 3 supports the PE and shield strip. The VFD uses its own mount.
+      modules: [
+        ["QF-01", 0.085, 0, 0.054, 0.128, 0.095],
+        ["QF-02", 0.152, 0, 0.054, 0.128, 0.095],
+        ["QF-03", 0.219, 0, 0.054, 0.128, 0.095],
+        ["PSU-01", -0.045, 0, 0.124, 0.173, 0.14],
+        ["SR-01", -0.21, 0, 0.073, 0.154, 0.115],
+        ["KA-01", -0.3, 0, 0.042, 0.135, 0.1],
+        ["KA-02", -0.36, 0, 0.042, 0.135, 0.1],
+        ["IPC-01", controlOffset - 0.196, 1, 0.151, 0.184, 0.145],
+        ["RIO-01", controlOffset - 0.009, 1, 0.194, 0.18, 0.123],
+        ["HSC-01", controlOffset + 0.132, 1, 0.069, 0.18, 0.123],
+        ["SW-01", controlOffset + 0.231, 1, 0.101, 0.18, 0.133],
+        ["EDGE-01", controlOffset - 0.183, 2, 0.176, 0.183, 0.145],
+        ["VIS-01", controlOffset + 0.011, 2, 0.179, 0.183, 0.145],
+        ["LT-01", controlOffset + 0.2, 2, 0.142, 0.156, 0.123],
+      ] as [string, number, number, number, number, number][],
+      driveSize: [0.168, 0.238, 0.2] as Point,
+      terminalPitch: 0.011,
+      terminalBanks: [
+        { id: "XT-01", label: "SENSORS", x: -0.304, count: 16 },
+        { id: "XT-02", label: "OUTPUTS", x: -0.116, count: 10 },
+        { id: "XT-03", label: "PANEL", x: 0.055, count: 10 },
+      ],
+      supplyX: 0.365,
+      motorX: 0.262,
+      encoderX: -0.194,
+      junction: [sensors[0] + 0.19, trayY, trayZ + 0.087] as Point,
+    },
     stations,
     sensors,
     parcels,
@@ -473,7 +531,7 @@ export function layout(d: Dimensions) {
       spacingMin: 0.05,
       spacingMax: 0.6,
     },
-    packInstances: d.maxProducts + 1 + bin.visible,
+    packInstances: d.maxProducts + 2 + bin.visible,
     paths,
     encoder,
     tracking,

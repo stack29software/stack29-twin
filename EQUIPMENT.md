@@ -14,12 +14,12 @@ The world origin is on the floor beneath midspan. Y is up and travel is along +X
 | CY-01, CY-01A/B | X = +693 mm | Guided slide along +Z with home and extended switches, guarded by GD-01 with illustrative GS-01 interlock |
 | FR-01, PS-01, SV-01 | Service plate behind the pusher | Filter regulator, pressure switch and directional valve |
 | PE-04, PE-05 | Across X on the chute and bin stand | Retroreflective reject confirmation and full detection above the rim. The bin slides out along +Z. |
-| CP-01 | Floor centre of plinth | 720 × 1,580 × 395 mm cabinet with a left-hinged front, interactive HMI-01, side vent and a controller-driven three-colour beacon. The outward door sweep faces free floor. |
+| CP-01 | Floor centre of plinth | 1,000 × 1,580 × 395 mm cabinet with a left-hinged front, interactive HMI-01, side vent and a controller-driven three-colour beacon. The outward door sweep faces free floor. |
 | PK-01 onwards | Each pack centre | Sequential simulation IDs. One shared SKU per run. |
 
 Assemblies use stable Three.js names with local mount references. For a future GLB replacement keep its enclosing transform and register its shaft or plinth to local zero. Check the drive input, output and gland or the cabinet base, hinge and beacon references before swapping geometry. The cabinet yaw is in radians.
 
-The equipment labels are illustrative. The cabinet uses the original Stack29 wordmark. No manufacturer CAD or wiring schedule was supplied. Cables terminate at the visible trunking. Hidden connections and cabinet internals are omitted.
+The equipment labels are illustrative. The cabinet uses the original Stack29 wordmark. No manufacturer CAD or wiring schedule was supplied. [Engineering views](ENGINEERING.md) add a serviceable cabinet, field junction, trunking, patch leads, numbered terminals and traceable signal paths. Routes through closed ducts are schematic. The transfer stations extend 410 mm beyond each end of the original 4 m conveyor. Cartons count as introduced and discharged at the original drum axes.
 
 
 ## Operating assumptions
@@ -29,7 +29,7 @@ The equipment labels are illustrative. The cabinet uses the original Stack29 wor
 - Orrivale wafer packs measure 180 × 110 × 45 mm. SKU-001 to SKU-004 cover Original, Orange, Mint and Raspberry. Code 39 values are fictional internal identifiers. Feed interval is 1.55 s with 180 mm minimum edge spacing and capacity for eight packs. Centres enter and leave at the open drum axes.
 - A 33° vertical field at 280 mm working distance covers 249 × 166 mm at 3:2. At 0.36 m/s the nominal stopping distance is 180 mm. At maximum speed it is 404 mm, using v²/(2a) with a = 0.539045/1.5 m/s². Of the 1,386 mm from lens to pusher, 982 mm remains for acquisition, decisions and positioning at maximum speed before allowing for tolerances.
 - The flared polymer guides are spaced 124 mm apart and leave 7 mm per side with a 292 mm break. The 152 × 36 mm pusher sits 5 mm above the belt. Its face travels from Z = −76 mm to +255.5 mm, a 331.5 mm stroke ending 25 mm beyond the chute lip. Illustrative settings in `src/config.ts` use 350 ms out, 300 ms back, 40 ms valve delay and 1 mm switch tolerances. Nominal stop, extension, PE-04 and home timeouts are 3, 0.85, 1 and 0.8 s. The 244 mm chute uses 2.5 mm sheet with 70 mm returned sides. It drops 400 mm over 478 mm and extends 152 mm into the bin footprint. Sliding assumes gravity of 9.81 m/s² and friction of 0.24. Simplified settling uses three rows with small seeded rotations. The logical bin defaults to 18 packs with 3 s simulated service and up to 18 visible packs.
-- HMI-01 occupies the original 339 × 191 mm opening in CP-01. PLC-01 denotes the local simulated controller. Guarding and pneumatics are illustrative only.
+- HMI-01 occupies the original 339 × 191 mm opening in CP-01. PLC-01 denotes the local controller by default. IPC-01 represents the OpenPLC host in external control. Guarding and pneumatics are illustrative only.
 
 ## CP01 door and supply controls
 
@@ -37,4 +37,4 @@ The equipment labels are illustrative. The cabinet uses the original Stack29 wor
 - HL01 follows QS01 control power, HL02 normal automatic running and HL03 active faults.
 - SA01 selects Manual or Auto while stopped. SB01, SB02 and SB03 request Start, Stop and fault reset. ES01 latches until deliberately released. These simulated controls have no validated safety function.
 
-- QS01 sits to the right of the HMI. The door operator carries coupling and interlock mounting references. The fixed cabinet records the corresponding rear shaft axis. No internal switchgear is fitted.
+- QS01 mounts on the top DIN rail at 1,355 mm above the plinth datum. The switch body, spindle and closed-door operator share one axis to the right of the HMI. The hinge moves the door, HMI, controls and rear loom together. The engineering view loads the switchgear on demand.

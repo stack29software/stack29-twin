@@ -1,6 +1,8 @@
 # Logical I/O and operator contract
 
-Directions in `src/sim/io.ts` use controller perspective. The controller samples inputs and requests each 10 ms scan, writes outputs and then receives the next input image after mechanics and sensing. There are no addresses, external connections or safety functions.
+The [OpenPLC register map](infrastructure/openplc/README.md#register-map) binds this logical image to simulated Modbus TCP I/O. An external scan returns a typed `ControllerReport` with outputs, status and one-shot tracking events. The session and sequence identify the request, including consecutive identical commands.
+
+Directions in `src/sim/io.ts` use controller perspective. The controller samples inputs and requests each 10 ms scan, writes outputs and then receives the next input image after mechanics and sensing. There are no physical addresses or safety functions. The optional [edge monitor](infrastructure/edge/README.md) publishes selected readings after each completed scan or at lower sampling rates. MQTT has no write path into this image.
 
 | Direction | Equipment | Signal | Type and units | Meaning |
 | --- | --- | --- | --- | --- |
@@ -26,7 +28,7 @@ Directions in `src/sim/io.ts` use controller perspective. The controller samples
 | VFD-01 | requestedHz / acceptedHz | Number, 0–50 Hz | Operator request and controller acceptance |
 | VFD-01 | referenceHz / actualHz | Number, 0–50 Hz | Enabled command and ramped frequency |
 | M-01 | motorRPM | Number, 0–1450 rpm | Frequency-proportional motor speed |
-| VFD-01 | enabled, ready, running, fault | Boolean | Drive feedback. No fault generator is installed |
+| VFD-01 | enabled, ready, running, fault | Boolean | Drive feedback. QF-02 trip inhibits the drive and removes readiness |
 
 Production retains raw PE-01 and PE-02 rises. Displayed throughput uses accepted tracking completions per elapsed minute since counter reset, including stops and faults. The rolling figure uses up to 60 seconds. Both wait five seconds. Rejection percentage uses accepted plus confirmed rejects. Counter resets preserve timers, active records and independent evaluation.
 
@@ -49,5 +51,7 @@ PE03_Detected uses the same swept detection and latch as PE01_Detected. Inspecti
 These simulation interlocks have no validated safety function. Operator requests `acknowledgeFault` and `resetFault` are distinct from Start. A missed decision deadline, missing result or tracking error stops the drive and inhibits restart until a complete simulation reset.
 
 ## CP-01
+
+The [engineering signal table](src/engineering/wiring.ts) pairs the existing schedule with register addresses, wire numbers and equipment references. Derived HMI signals have no register assignment. The controller continues to see the same image. Simulated control power loss, low pressure, open guard, drive trip, invalid encoder and unavailable camera affect its existing inputs. Load, current, temperature and image confidence remain diagnostic estimates.
 
 QS01_Power, ES01_Latched, SA01_Auto and momentary SB01_Start, SB02_Stop and SB03_Reset are inputs. Feed_Enable, Feed_Once and CAM01_Inspect are controller outputs. A manual test acquisition has correlation ID zero and cannot complete a production track. The typed signal schedule in `src/sim/schedule.ts` supplies the read-only HMI table.

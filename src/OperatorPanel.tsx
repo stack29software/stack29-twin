@@ -1130,7 +1130,7 @@ export function OperatorPanel({
       <div className="panelTop">
         <img src={stack29Logo} alt="Stack29" width="1531" height="376" />
         <span>IC-01 · Product inspection cell</span>
-        <small>Simulated controller</small>
+        <small>{s.external ? "OpenPLC controller" : "Simulated controller"}</small>
         <button onClick={exit}>
           <Symbol name="back" />
           Return to 3D

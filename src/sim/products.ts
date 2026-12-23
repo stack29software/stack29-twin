@@ -19,6 +19,7 @@ interface ProductEvents {
 }
 
 export class Feeder {
+  lastExit?: Pick<Product, "appearance" | "offset">;
   private readonly events: ProductEvents;
   private interval = 0;
   products: Product[] = [];
@@ -101,6 +102,8 @@ export class Feeder {
   }
   discharge(time: number) {
     while (this.products.length && this.products[0].x >= this.d.end) {
+      const { appearance, offset } = this.products[0];
+      this.lastExit = { appearance, offset };
       this.events.discharge(this.products[0].id, time);
       this.spare.push(this.products.shift()!);
       this.discharged++;

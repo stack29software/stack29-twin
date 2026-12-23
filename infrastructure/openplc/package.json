@@ -1,0 +1,10 @@
+{
+ "name": "stack29-plc-tools",
+ "private": true,
+ "type": "module",
+ "packageManager": "pnpm@11.25.0",
+ "dependencies": {
+  "strucpp": "https://github.com/Autonomy-Logic/STruCpp/releases/download/v0.8.0/strucpp-0.8.0.tgz",
+  "ws": "8.23.4"
+ }
+}

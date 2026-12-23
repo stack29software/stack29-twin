@@ -1,8 +1,9 @@
 import { motionBlur, validSettings } from "./vision.ts";
+import { Services } from "./services.ts";
 import { RejectStation } from "./rejectStation.ts";
 import { RejectSequence } from "./sequence.ts";
 import { Encoder } from "./encoder.ts";
-import { ProductTracker } from "./tracking.ts";
+import { ProductTracker, type Track } from "./tracking.ts";
 import type { TrackingComparison } from "./comparison.ts";
 import { Inspections, type InspectionProvider } from "./inspection.ts";
 import { ProductionMeasurements } from "./measurements.ts";
@@ -17,6 +18,7 @@ import {
   localController,
   type CabinetDevice,
   type Controller,
+  type ControllerReport,
   type ControllerInputs,
   type ControllerOutputs,
   type OperatorRequests,
@@ -45,8 +47,10 @@ function initial(
   d: Layout,
   feeder: Feeder,
   controller: Controller,
+  cold = false,
 ): MachineState {
-  const mechanical = mechanics(d, d.speed);
+  const mechanical = mechanics(d, cold ? 0 : d.speed);
+  if (cold) mechanical.enabled = false;
   const sensors = d.beams.map((_, i) => {
     const s = sensor();
     sample(d, i, s, feeder.products, 0, 0, true);
@@ -90,11 +94,11 @@ function initial(
     Inspection_CorrelationId: 0,
     Inspection_Status: null,
     Drive_Ready: true,
-    Drive_Running: d.speed > 0,
-    Drive_ActualSpeed: d.speed,
+    Drive_Running: mechanical.running,
+    Drive_ActualSpeed: mechanical.speed,
   };
   const outputs = {
-    Feed_Enable: true,
+    Feed_Enable: !cold,
     Feed_Once: false,
     CAM01_Inspect: false,
     SV01_Extend: false,
@@ -105,11 +109,9 @@ function initial(
     StackLight_Red: false,
   };
   controller.reset?.();
-  const mode = controller.scan(
-    inputs,
-    { command: "start", speed: d.speed },
-    outputs,
-  );
+  const mode = cold
+    ? "Stopped"
+    : controller.scan(inputs, { command: "start", speed: d.speed }, outputs);
   return {
     time: 0,
     inputs,
@@ -127,6 +129,23 @@ function initial(
 }
 
 export class Simulation {
+  services = new Services();
+  tripCircuit(
+    circuit: "controlTrip" | "driveTrip" | "visionTrip",
+    trip: boolean,
+  ) {
+    this.services[circuit] = trip;
+    if (circuit === "controlTrip" && trip) {
+      this.state.inputs.QS01_Power = false;
+      this.command("stop");
+    }
+    if (circuit === "driveTrip") {
+      this.state.mechanical.fault = trip;
+      if (trip) this.command("stop");
+    }
+  }
+  // Optional observer of completed scans and out-of-scan playback changes.
+  onUpdate?: (change: "scan" | "reset" | "playback") => void;
   readonly config: Layout;
   readonly defaults: RecipeSettings;
   readonly settings = new Map<Variant, RecipeSettings>();
@@ -141,6 +160,7 @@ export class Simulation {
     if (!i.QS01_Power && device !== "QS01" && device !== "ES01") return false;
     switch (device) {
       case "QS01":
+        if (this.services.controlTrip) return false;
         i.QS01_Power = !i.QS01_Power;
         this.command("stop");
         break;
@@ -275,11 +295,22 @@ export class Simulation {
   acceptedHz: number;
   private clearProduction = false;
   private ack: number | null = null;
+  readonly execution: "local" | "shadow" | "external" | "commissioning";
+  get external() {
+    return this.execution === "external" || this.execution === "commissioning";
+  }
+  compareScan?: () => void;
+  requestStep?: () => void;
+  onReset?: () => void;
+  private awaiting = false;
   private readonly controller?: Controller;
   station: RejectStation;
   sequence: RejectSequence;
   private rejectBaseline = 0;
   private feeder: Feeder;
+  get lastExit() {
+    return this.feeder.lastExit;
+  }
   private lensPack?: Product;
   measurements: ProductionMeasurements;
   private tick = 0;
@@ -294,7 +325,10 @@ export class Simulation {
     d: Layout = machine,
     controller?: Controller,
     provider?: InspectionProvider,
+    execution: Simulation["execution"] = "local",
   ) {
+    this.execution = execution;
+    if (execution !== "local") d = { ...d, startEmpty: true };
     if (!(
       d.stepSeconds > 0 &&
       d.maxSpeed > 0 &&
@@ -326,13 +360,16 @@ export class Simulation {
     this.requests = { command: null, speed: d.speed };
     this.encoder = new Encoder(d.encoder);
     this.production = new Production(d);
-    this.measurements = new ProductionMeasurements(d.speed > 0);
+    this.measurements = new ProductionMeasurements(
+      execution === "local" && d.speed > 0,
+    );
     this.feeder = new Feeder(d, this.production, this.measurements);
     this.inspection = new Inspections(
       d,
       () => {
         const p = this.lensPack;
-        if (!p) return;
+        if (!p || this.services.visionTrip || !this.services.cameraConnected)
+          return;
         const m = this.state.mechanical,
           seconds = d.inspectionModel.exposureSeconds;
         const ramp = Math.max(0, seconds - (d.stepSeconds - m.rampSeconds));
@@ -349,7 +386,12 @@ export class Simulation {
       },
       provider,
     );
-    this.state = initial(d, this.feeder, controller ?? localController);
+    this.state = initial(
+      d,
+      this.feeder,
+      controller ?? localController,
+      execution !== "local",
+    );
     this.tracking = new ProductTracker(
       d.tracking,
       this.production.recipe.id,
@@ -360,6 +402,7 @@ export class Simulation {
       this.tracking,
       this.config.rejectTimeouts,
       this.config.length + this.config.pack[0],
+      this.execution !== "local",
     );
     this.history = new ProcessHistory(this.state.inputs);
     this.history.scan(this.state.inputs, this.state.mechanical, 0, 0);
@@ -380,17 +423,21 @@ export class Simulation {
   pause() {
     this.paused = true;
     this.state.mechanical.previousTravel = this.state.mechanical.travel;
+    this.onUpdate?.("playback");
   }
   resume() {
     this.paused = false;
+    this.onUpdate?.("playback");
   }
   setHidden(hidden: boolean) {
     this.hidden = hidden;
+    this.onUpdate?.("playback");
   }
   setMultiplier(value: number) {
     if (!Number.isFinite(value) || value <= 0)
       throw Error("Invalid time multiplier");
     this.multiplier = value;
+    this.onUpdate?.("playback");
   }
   command(command: NonNullable<OperatorRequests["command"]>) {
     if (
@@ -425,6 +472,7 @@ export class Simulation {
     this.requests.speed = Math.max(0, Math.min(this.config.maxSpeed, speed));
   }
   reset(variant: Variant = this.production.recipe.expected.variant) {
+    this.services = new Services();
     this.inspection.reset();
     this.release.fill(0);
     this.panelChanged = -1;
@@ -453,12 +501,15 @@ export class Simulation {
     this.paused = false;
     this.multiplier = 1;
     this.requests = { command: null, speed: this.config.speed };
-    this.measurements = new ProductionMeasurements(this.config.speed > 0);
+    this.measurements = new ProductionMeasurements(
+      this.execution === "local" && this.config.speed > 0,
+    );
     this.feeder = new Feeder(this.config, this.production, this.measurements);
     this.state = initial(
       this.config,
       this.feeder,
       this.controller ?? localController,
+      this.execution !== "local",
     );
     this.rejectBaseline = 0;
     this.encoder.reset();
@@ -473,12 +524,16 @@ export class Simulation {
       this.tracking,
       this.config.rejectTimeouts,
       this.config.length + this.config.pack[0],
+      this.execution !== "local",
     );
     this.history = new ProcessHistory(this.state.inputs);
     this.history.scan(this.state.inputs, this.state.mechanical, 0, 0);
     this.acceptedHz = this.config.defaultHz;
     this.clearProduction = false;
     this.ack = null;
+    this.awaiting = false;
+    this.onReset?.();
+    this.onUpdate?.("reset");
   }
   resetCounts() {
     this.feeder.resetCounts();
@@ -498,6 +553,7 @@ export class Simulation {
       s.time > this.epoch ? (60 * s.discharged) / (s.time - this.epoch) : 0;
   }
   introduce() {
+    if (this.external) return false;
     const m = this.state.mechanical;
     const ok = this.feeder.feed(this.state.time, m.travel, m.speed, true);
     if (ok) this.sequence.invalidateClear();
@@ -510,10 +566,38 @@ export class Simulation {
     this.encoder.publish(this.state.inputs);
     return true;
   }
-  private scan() {
+  private capture(request?: Track, id?: number) {
+    const s = this.state,
+      i = s.inputs,
+      d = this.config;
+    i.Inspection_Trigger = !!request || s.outputs.CAM01_Inspect;
+    i.Inspection_TriggerId =
+      id ??
+      request?.requestId ??
+      (s.outputs.CAM01_Inspect ? this.tracking.nextRequest() : 0);
+    if (i.Inspection_Trigger) {
+      // Resolve the physical pack at the lens independently of the tracking ID.
+      this.lensPack = s.products.find(
+        (p) =>
+          Math.abs(p.x - d.vision.x) <= (d.vision.fovWidth - d.pack[0]) / 2,
+      );
+      if (request)
+        this.measurements.acquire(request, this.lensPack?.id, s.time);
+      this.inspection.acquire(
+        i.Inspection_TriggerId,
+        request?.id ?? 0,
+        this.production.recipe,
+        request?.triggerTime ?? s.time,
+        s.time,
+      );
+      this.lensPack = undefined;
+    }
+  }
+  private prepare() {
     const d = this.config,
-      s = this.state,
-      m = s.mechanical;
+      s = this.state;
+    if (this.services.driveTrip) s.inputs.Drive_Ready = false;
+    if (!this.services.encoderConnected) s.inputs.ENC01_Valid = false;
     if (this.clearProduction) {
       this.history.resetCounts(s.time);
       this.clearProduction = false;
@@ -534,8 +618,55 @@ export class Simulation {
       !this.sequence.fault
     )
       this.requests.command = "drain";
-    const prior = s.mode;
     this.station.publish(s.inputs);
+  }
+  // A request is consumed once when its image is sent. Edits made while awaiting
+  // the reply remain queued for the next transaction.
+  beginExchange<T>(copy: () => T) {
+    if (!this.external || this.awaiting) throw Error("Invalid external scan");
+    this.prepare();
+    const frame = copy();
+    this.requests.command = null;
+    this.awaiting = true;
+    return frame;
+  }
+  completeExchange(report: ControllerReport) {
+    if (!this.awaiting) throw Error("No pending scan");
+    this.awaiting = false;
+    const s = this.state;
+    Object.assign(s.outputs, report.outputs);
+    s.mode = report.mode;
+    const acquisition = this.tracking.reflect(s.inputs, s.time, report);
+    this.sequence.reflect(report);
+    this.capture(acquisition, report.request);
+    this.advancePlant(report);
+    s.mechanical.previousTravel = s.mechanical.travel;
+  }
+  loseControl() {
+    if (!this.external) return;
+    this.awaiting = false;
+    this.requests.command = null;
+    const s = this.state;
+    Object.assign(s.outputs, {
+      Drive_Enable: false,
+      Drive_SpeedReference: 0,
+      SV01_Extend: false,
+      CAM01_Inspect: false,
+      Feed_Enable: false,
+      Feed_Once: false,
+      StackLight_Green: false,
+      StackLight_Amber: false,
+      StackLight_Red: true,
+    });
+    s.mode = "Faulted";
+    this.sequence.fault = "PLC communication lost";
+    this.history.alarms.sample(s.mechanical.fault, s.time, this.sequence);
+    this.pause();
+  }
+  private scan() {
+    this.prepare();
+    const s = this.state,
+      prior = s.mode;
     s.mode = (this.controller ?? this.sequence).scan(
       s.inputs,
       this.requests,
@@ -543,13 +674,21 @@ export class Simulation {
     );
     if (prior === "Starting" && s.mode === "Changing speed")
       s.mode = "Starting";
+    this.compareScan?.();
     this.requests.command = null;
+    this.advancePlant();
+  }
+  private advancePlant(report?: ControllerReport) {
+    const d = this.config,
+      s = this.state,
+      m = s.mechanical;
     if (this.staged && this.sequence.cleared && this.canConfigure) {
       const { variant, settings } = this.staged;
       this.staged = undefined;
       this.applyRecipe(variant, settings);
     }
     const runningPortion = advanceDrive(d, m, s.outputs);
+    this.services.advance(d, m, s.products.length);
     s.time = ++this.tick * d.stepSeconds;
     this.encoder.update(m.returnAngle, d.stepSeconds);
     this.feeder.advance(m.travel);
@@ -568,6 +707,7 @@ export class Simulation {
     const [a, b, c] = s.sensors;
     const i = s.inputs;
     this.encoder.publish(i);
+    if (!this.services.encoderConnected) i.ENC01_Valid = false;
     // The simulated high-speed counter latches integral counts at the optical
     // transitions. Only these latches and levels cross the control boundary.
     i.PE01_Detected = a.detected || a.rising;
@@ -588,35 +728,17 @@ export class Simulation {
       s.time,
       d.stepSeconds,
     );
-    const request = this.tracking.sample(
-      i,
-      s.time,
-      s.outputs.Drive_SpeedReference,
-      d.maxSpeed / d.accelerationSeconds,
-    );
-    i.Inspection_Trigger = !!request || s.outputs.CAM01_Inspect;
-    i.Inspection_TriggerId =
-      request?.requestId ??
-      (s.outputs.CAM01_Inspect ? this.tracking.nextRequest() : 0);
-    if (i.Inspection_Trigger) {
-      // Resolve the physical pack at the lens independently of the tracking ID.
-      this.lensPack = s.products.find(
-        (p) =>
-          Math.abs(p.x - d.vision.x) <= (d.vision.fovWidth - d.pack[0]) / 2,
-      );
-      if (request)
-        this.measurements.acquire(request, this.lensPack?.id, s.time);
-      this.inspection.acquire(
-        i.Inspection_TriggerId,
-        request?.id ?? 0,
-        this.production.recipe,
-        request?.triggerTime ?? s.time,
+    if (!report) {
+      const request = this.tracking.sample(
+        i,
         s.time,
+        s.outputs.Drive_SpeedReference,
+        d.maxSpeed / d.accelerationSeconds,
       );
-      this.lensPack = undefined;
+      this.capture(request);
     }
     const result = this.inspection.advance(s.time, i);
-    this.tracking.reconcile(i);
+    if (!report) this.tracking.reconcile(i);
     this.measurements.scan(
       s.time,
       m.travel,
@@ -647,23 +769,28 @@ export class Simulation {
       result,
       s.outputs.SV01_Extend ? d.cy.extendSeconds : -d.cy.retractSeconds,
     );
+    this.onUpdate?.("scan");
   }
   step() {
     if (this.hidden) return;
     this.pause();
     this.accumulator = 0;
+    if (this.external) {
+      this.requestStep?.();
+      return;
+    }
     this.scan();
     this.state.mechanical.previousTravel = this.state.mechanical.travel;
   }
   advance(seconds: number) {
-    if (this.paused || this.hidden || !(seconds > 0)) return 0;
+    if (this.external || this.paused || this.hidden || !(seconds > 0)) return 0;
     return this.consume(Math.min(0.25, seconds) * this.multiplier, 25);
   }
   // Simulated seconds, independent of the viewer's playback rate and frame budget.
   runFor(seconds: number) {
     if (!Number.isFinite(seconds) || seconds < 0)
       throw RangeError("Invalid simulation duration");
-    if (this.paused || this.hidden) return 0;
+    if (this.external || this.paused || this.hidden) return 0;
     return this.consume(seconds, Infinity);
   }
   private consume(seconds: number, limit: number) {

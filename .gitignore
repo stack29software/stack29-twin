@@ -1,5 +1,7 @@
 node_modules/
 dist/
 *.local
+infrastructure/edge/.env
+infrastructure/edge/node-red/*_cred.json
 .vite/
 .wrangler/

@@ -520,12 +520,12 @@ export function rejection(m: Palette) {
     moving.hex([u, a, -0.008], 0.009);
   }
   p.group.add(moving.finish());
-  supply(p);
-  guard(p, post, rear);
+  supply(p, m);
+  guard(p, post, rear, m);
   return p.finish();
 }
 
-function supply(p: Parts) {
+function supply(p: Parts, m: Palette) {
   const z = d.cy.supplyZ,
     u = 0.352;
   mount(p, "FR-01", [u, 0.1, z]);
@@ -561,11 +561,15 @@ function supply(p: Parts) {
     }
     g.font = "bold 19px Arial";
     g.fillText("bar", -14, 33);
-    g.rotate(0.59);
-    g.fillStyle = "#c43f20";
-    g.fillRect(-3, -47, 6, 58);
+    g.font = "bold 15px Arial";
+    g.fillText("0", -39, 32);
+    g.fillText("8", 29, 32);
   });
   p.decal([u, 0.116, z + 0.09], 0.053, 0.053, dial);
+  const needle = new Parts("FR-01-needle", [u, 0.116, z + 0.091], m);
+  needle.box([0, 0.008, 0], [0.002, 0.024, 0.001], 0xc53a1b, "paint");
+  needle.cylinder([0, 0, 0], 0.0026, 0.002, slot, front);
+  p.group.add(needle.finish());
   p.box([0.421, 0.134, z + 0.038], [0.049, 0.048, 0.053], slot, "paint", 0.003);
   p.box([0.421, 0.134, z + 0.066], [0.034, 0.019, 0.004], 0x27495a, "glass");
   p.box([0.29, 0.104, z + 0.036], [0.05, 0.093, 0.061], steel, "alloy", 0.004);
@@ -626,7 +630,7 @@ function supply(p: Parts) {
   p.box([0.396, 0.176, z + 0.011], [0.015, 0.017, 0.014], slot);
 }
 
-function guard(p: Parts, post: number, rear: number) {
+function guard(p: Parts, post: number, rear: number, m: Palette) {
   const top = 0.273,
     nose = edge + 0.012;
   mount(p, "GD-01", [0, top, 0]);
@@ -681,7 +685,19 @@ function guard(p: Parts, post: number, rear: number) {
   for (const z of [nose, rear, -edge])
     p.box([0, top, z], [2 * post, 0.024, 0.02], aluminium, "alloy", 0.002);
   pane([0, top, (rear - edge) / 2], [0.38, 0.004, -edge - rear - 0.022]);
-  pane([0, top, 0], [0.38, 0.004, 2 * edge - 0.02]);
+  const lid = new Parts("GD-01-lid", [-post, top + 0.015, 0], m);
+  const acrylic = new T.Mesh(
+    new T.BoxGeometry(2 * post - 0.012, 0.005, 2 * edge - 0.024),
+    glass,
+  );
+  acrylic.position.x = post;
+  lid.group.add(acrylic);
+  for (const s of sides)
+    lid.box(
+      [post, 0, s * (edge - 0.018)],
+      [2 * post - 0.01, 0.009, 0.012],
+      steel,
+    );
   pane([0, 0.13, rear], [0.38, 0.25, 0.004]);
   pane([0, 0.202, nose], [0.38, 0.112, 0.004]);
   p.group.add(new T.Mesh(mergeGeometries(panels), glass));
@@ -694,7 +710,7 @@ function guard(p: Parts, post: number, rear: number) {
     "paint",
     0.003,
   );
-  p.box([post - 0.021, 0.286, -edge + 0.041], [0.012, 0.018, 0.035], slot);
+  lid.box([2 * post - 0.021, 0, -edge + 0.041], [0.012, 0.018, 0.035], slot);
   p.hose(
     [
       [post, 0.288, -edge + 0.01],
@@ -706,8 +722,15 @@ function guard(p: Parts, post: number, rear: number) {
     rubber,
   );
   for (const z of [-0.048, 0.048])
-    p.box([0.144, 0.293, z], [0.012, 0.036, 0.014], slot);
-  p.box([0.144, 0.31, 0], [0.017, 0.016, 0.108], rubber, "paint", 0.004);
+    lid.box([post + 0.144, 0.012, z], [0.012, 0.024, 0.014], slot);
+  lid.box(
+    [post + 0.144, 0.026, 0],
+    [0.017, 0.016, 0.108],
+    rubber,
+    "paint",
+    0.004,
+  );
+  p.group.add(lid.finish());
 }
 
 // Fixed eyes face inward across the chute or over the removable bin.

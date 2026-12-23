@@ -35,7 +35,27 @@ export class RejectStation {
   private readonly sin: number;
   private readonly cos: number;
   private readonly beamDistance: number;
-  pressure: boolean;
+  private supplyBar = 6;
+  get bar() {
+    return this.supplyBar;
+  }
+  set bar(value: number) {
+    if (!Number.isFinite(value) || value < 0 || value > 8)
+      throw RangeError("Invalid regulator setting");
+    this.supplyBar = value;
+    this.revision++;
+  }
+  get pressure() {
+    return this.supplyBar >= 4;
+  }
+  set pressure(available: boolean) {
+    this.bar = available ? 6 : 0;
+  }
+  get serviceProgress() {
+    return this.servicing
+      ? 1 - this.serviceRemaining / this.d.binServiceSeconds
+      : 0;
+  }
   guardClosed = true;
   stuck = false;
   maskConfirmation = false;
@@ -100,6 +120,7 @@ export class RejectStation {
       dt = d.stepSeconds;
     this.servicingThisScan = this.servicing;
     if (this.servicing && !running) {
+      this.revision++;
       this.serviceRemaining -= dt;
       if (this.serviceRemaining <= 1e-9) {
         this.removed += this.binCount;

@@ -1,5 +1,5 @@
 import type { Layout } from "../config.ts";
-import type { ControllerInputs } from "./io.ts";
+import type { ControllerInputs, ControllerReport } from "./io.ts";
 import type { Defect } from "./quality.ts";
 import type { InspectionStatus } from "./inspection.ts";
 import { countDelta, wrapCount } from "./encoder.ts";
@@ -232,6 +232,93 @@ export class ProductTracker {
       if (trigger) return;
     }
     return match;
+  }
+
+  // Display records reflect PLC events. No local association or deadline decisions.
+  reflect(i: Image, time: number, r: ControllerReport) {
+    const known = (id: number) => this.active.some((t) => t.id === id);
+    if (
+      (r.registered && (known(r.registered) || i.PE01_Latch === null)) ||
+      [
+        r.accepted,
+        r.rejected,
+        r.inspectionTrack,
+        r.triggered,
+        r.rejectRequired,
+      ].some((id) => id && !known(id)) ||
+      r.totalAccepted !== this.counts.accepted + Number(!!r.accepted) ||
+      r.totalRejected !== this.counts.rejected + Number(!!r.rejected)
+    )
+      throw Error("Inconsistent PLC tracking event");
+    this.time = time;
+    const g = this.geometry;
+    this.travel += i.ENC01_Delta * this.stepDistance;
+    this.speed = i.ENC01_Speed;
+    this.braking = g.stoppingDistance(this.speed);
+    if (r.registered) {
+      this.active.push(
+        new Track(
+          r.registered,
+          this.recipe,
+          i.PE01_Latch ?? i.ENC01_Count,
+          time,
+          g.entryCentre,
+          g,
+        ),
+      );
+      this.counts.registered++;
+    }
+    let acquisition: Track | undefined;
+    // archive removes completed tracks from active during this pass.
+    for (const t of this.active.slice()) {
+      t.travelled = countDelta(i.ENC01_Count, t.entryCount) * this.stepDistance;
+      t.centre = t.reference + t.travelled;
+      t.remaining = g.reject - t.centre;
+      t.stopPosition = g.reject - this.braking - this.speed * g.step;
+      t.predictedError = t.centre - t.stopPosition;
+      t.decisionPosition = t.stopPosition - g.decisionReserve;
+      if (t.id === r.triggered) {
+        t.triggerTime = time;
+        t.triggerCount = i.PE03_Latch;
+        t.stage = "Approaching inspection";
+      }
+      if (t.id === r.inspectionTrack && r.request) {
+        t.requestId = r.request;
+        t.acquisitionCount = i.ENC01_Count;
+        t.inspection = "Pending";
+        t.stage = "Inspection pending";
+        this.counts.inspected++;
+        acquisition = t;
+      }
+      if (i.Inspection_ResultAvailable && i.Inspection_CorrelationId === t.id) {
+        t.inspection = i.Inspection_Status;
+        t.defect = i.Inspection_Defect;
+        t.resultTime = i.Inspection_ResultTime;
+        if (i.Inspection_Passed) {
+          t.stage = "Inspection passed";
+          this.counts.passed++;
+        }
+      }
+      if (t.id === r.rejectRequired) {
+        t.rejectRequired = true;
+        t.stage = "Rejection required";
+        this.counts.failed++;
+        this.counts.required++;
+      }
+      if (r.target === t.id && r.rejecting && !t.stopDue) {
+        t.stopDue = { time, count: i.ENC01_Count, error: t.predictedError };
+        t.stage = "Rejection threshold reached";
+      }
+      if (r.accepted === t.id || r.rejected === t.id) {
+        t.completion = r.accepted === t.id ? "Accepted" : "Rejected";
+        if (r.accepted === t.id) this.counts.accepted++;
+        else this.counts.rejected++;
+        this.archive(t);
+      }
+    }
+    if (r.inspectionTrack && !acquisition)
+      throw Error("Unknown PLC acquisition");
+    return acquisition;
   }
 
   // Sample sensors and issue at most one image request per PLC scan.

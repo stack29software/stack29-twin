@@ -1,0 +1,3 @@
+pattern write stack29/factory01/line01/IC-01/%c/telemetry/#
+pattern write stack29/factory01/line01/IC-01/%c/events/#
+pattern write stack29/factory01/line01/IC-01/%c/system/#

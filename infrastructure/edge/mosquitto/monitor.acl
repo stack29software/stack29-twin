@@ -1,0 +1,3 @@
+user monitor
+topic read $SYS/broker/version
+topic read stack29/factory01/line01/IC-01/#

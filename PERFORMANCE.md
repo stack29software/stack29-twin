@@ -1,4 +1,19 @@
-# Performance review · Phase 1C
+# Performance review · Engineering views
+
+The production preview ran in headless Chrome 159.0.8154.113 on Windows with hardware WebGL 2 through ANGLE, Intel Arc 140V and Direct3D 11. Medium quality, 1440 × 900 CSS pixels and DPR 1 were used. Each standard scenario ran for ten seconds after warmup.
+
+| Scenario | Average FPS | p95 interval (ms) | Mean GPU sample (ms) | Peak main triangles | Main draws |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| A | 120.0 | 8.9 | 4.79 | 98,680 | 138 |
+| B | 120.0 | 8.8 | 5.05 | 98,814 | 138 |
+| C | 120.0 | 8.9 | 4.15 | 98,814 | 138 |
+| D | 120.0 | 8.9 | 4.65 | 99,082 | 138 |
+
+All four checks recorded zero extra idle-check frames. The main pass stayed below 100,000 triangles. Main draw calls exceed the historical 80-call objective. Peak measured calls including extra passes reached 341 in motion. The base JavaScript chunk was about 402 kB gzip. The lazy engineering module adds about 12 kB gzip plus its stylesheet.
+
+With the cabinet open, the sidebar reduced the drawing area to 1065 × 900. A separate five-second sample of the electrical view with the local conveyor running recorded approximately 69 submissions per second. The overlay reported 134 main calls and 91,494 triangles in the sampled frame. Playback pause settled to Idle. This is a short diagnostic sample, sensitive to concurrent machine load. The standard camera benchmark uses different framing. Phone layouts and gestures were emulated on the same desktop. Physical mobile, software rasterisation and extended endurance remain unverified.
+
+## Archived Phase 1C review
 
 All browser results below predate the inspection retrofit. The revised cell uses instanced packs, up to eight cached artwork maps per recipe, batched guard panels and a single non-shadowing inspection light. The optional inspection preview adds one event-driven render per acquisition. Browser measurements for this revision are pending.
 
